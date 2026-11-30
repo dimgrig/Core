@@ -7,16 +7,24 @@
 class CORE_UTILS_LIB_EXPORT NetworkUtils : public QObject {
     Q_OBJECT
 public:
-    explicit NetworkUtils(QObject *parent = nullptr) = delete; // Запрещаем создание экземпляров
+    explicit NetworkUtils(QObject *parent = nullptr) = delete;
 
     /**
-     * @brief Проверяет наличие активного подключения к интернету.
-     * Поддерживает Qt 5, Qt 6.0+ и Qt 6.4+ (с QNetworkInformation).
+     * @brief Проверяет наличие РЕАЛЬНОГО подключения к интернету.
+     *
+     * В отличие от QNetworkInformation, эта функция не просто проверяет
+     * наличие активного сетевого интерфейса (что может быть LAN без WAN
+     * или режим точки доступа), а пытается установить TCP-соединение
+     * с надежными публичными серверами.
+     *
+     * @param timeoutMs Таймаут на попытку подключения к одному серверу (по умолчанию 2000 мс).
+     * @return true, если удалось подключиться хотя бы к одному серверу.
      */
-    static bool isOnline();
+    static bool isOnline(int timeoutMs = 2000);
 
 private:
     static bool hasActiveNetworkInterface();
+    static bool checkTcpConnectivity(int timeoutMs);
 };
 
 #endif // NETWORKUTILS_H
