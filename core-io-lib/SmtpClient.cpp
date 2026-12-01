@@ -7,9 +7,20 @@
 #include <QRandomGenerator>
 #include <QUrl>
 
+#ifdef Q_OS_WASM
+#include <QNetworkRequest>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#endif
+
 SmtpClient::SmtpClient(QObject *parent)
     : QObject(parent)
+#ifdef Q_OS_WASM
+    , _nam(new QNetworkAccessManager(this))
+#else
     , _socket(new QSslSocket(this))
+#endif
     , _timeoutTimer(new QTimer(this))
     , _state(State::Idle)
     , _tlsStarted(false)
@@ -17,6 +28,7 @@ SmtpClient::SmtpClient(QObject *parent)
 {
     _timeoutTimer->setSingleShot(true);
 
+#ifndef Q_OS_WASM
     connect(_socket, &QSslSocket::connected, this, &SmtpClient::onSocketConnected);
     connect(_socket, &QSslSocket::disconnected, this, &SmtpClient::onSocketDisconnected);
     connect(_socket, &QSslSocket::errorOccurred, this, &SmtpClient::onSocketError);
@@ -25,12 +37,21 @@ SmtpClient::SmtpClient(QObject *parent)
             this, &SmtpClient::onSslErrors);
     connect(_socket, &QSslSocket::encrypted, this, &SmtpClient::onSocketEncrypted);
     connect(_timeoutTimer, &QTimer::timeout, this, &SmtpClient::onTimeout);
+#endif
 }
 
 SmtpClient::~SmtpClient() {
+#ifdef Q_OS_WASM
+    if (_currentReply) {
+        _currentReply->abort();
+        _currentReply->deleteLater();
+        _currentReply = nullptr;
+    }
+#else
     if (_socket->state() != QAbstractSocket::UnconnectedState) {
         _socket->disconnectFromHost();
     }
+#endif
 }
 
 void SmtpClient::setConfig(const SmtpConfig &config) {
@@ -82,6 +103,57 @@ void SmtpClient::processQueue() {
         return;
     }
 
+#ifdef Q_OS_WASM
+    if (_currentReply) {
+        return;
+    }
+
+    _currentMessage = _queue.dequeue();
+    qCDebug(logDebug) << "SmtpClient [WASM]: отправка через HTTP-шлюз" << _config.host;
+    changeState(State::SendingMessage);
+
+    if (!_config.host.startsWith("http://") && !_config.host.startsWith("https://")) {
+        failCurrentMail("Прямой SMTP недоступен в WebAssembly. Укажите HTTP/HTTPS URL шлюза в SmtpConfig::host.");
+        QTimer::singleShot(10, this, &SmtpClient::processQueue);
+        return;
+    }
+
+    QNetworkRequest request(QUrl(_config.host));
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    request.setTransferTimeout(_config.timeoutMs);
+
+    if (!_config.password.isEmpty()) {
+        request.setRawHeader("Authorization", ("Bearer " + _config.password).toUtf8());
+    }
+
+    QJsonObject json;
+    json["from"] = _config.from;
+    json["to"] = _currentMessage.to;
+    json["subject"] = _currentMessage.subject;
+    json["body"] = _currentMessage.body;
+    json["isHtml"] = _currentMessage.isHtml;
+
+    QJsonArray attachmentsArray;
+    for (const QString &filePath : _currentMessage.attachments) {
+        QFile file(filePath);
+        if (!file.open(QIODevice::ReadOnly)) {
+            qCDebug(logDebug) << "SmtpClient [WASM]: не удалось открыть файл:" << filePath;
+            continue;
+        }
+
+        QJsonObject att;
+        att["filename"] = extractFileName(filePath);
+        att["contentBase64"] = QString::fromLatin1(encodeBase64(file.readAll()));
+        attachmentsArray.append(att);
+        file.close();
+    }
+    json["attachments"] = attachmentsArray;
+
+    _currentReply = _nam->post(request, QJsonDocument(json).toJson(QJsonDocument::Compact));
+    connect(_currentReply, &QNetworkReply::finished, this, [this]() {
+        onHttpReplyFinished(_currentReply);
+    });
+#else
     // Не начинаем обработку, если сокет ещё подключен
     if (_socket->state() != QAbstractSocket::UnconnectedState) {
         qCDebug(logDebug) << "SmtpClient: ожидание отключения сокета";
@@ -106,8 +178,37 @@ void SmtpClient::processQueue() {
     }
 
     _timeoutTimer->start(_config.timeoutMs); // ← ПОТОМ запускаем таймер
+#endif
 }
 
+#ifdef Q_OS_WASM
+void SmtpClient::onHttpReplyFinished(QNetworkReply *reply) {
+    if (!reply) {
+        return;
+    }
+
+    const auto error = reply->error();
+    const QString errorString = reply->errorString();
+    const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QByteArray responseBody = reply->readAll();
+
+    reply->deleteLater();
+    _currentReply = nullptr;
+
+    if (error == QNetworkReply::NoError && statusCode >= 200 && statusCode < 300) {
+        succeedCurrentMail();
+        resetSession();
+    } else {
+        QString details = QString("HTTP %1: %2").arg(statusCode).arg(errorString);
+        if (!responseBody.isEmpty()) {
+            details += " (" + QString::fromUtf8(responseBody.left(200)) + ")";
+        }
+        failCurrentMail(details); // внутри уже вызывает resetSession()
+    }
+
+    QTimer::singleShot(10, this, &SmtpClient::processQueue);
+}
+#else
 void SmtpClient::onSocketConnected() {
     qCDebug(logDebug) << "SmtpClient: подключено";
     _timeoutTimer->start(_config.timeoutMs);
@@ -321,6 +422,7 @@ void SmtpClient::sendRawData(const QByteArray &data) {
     _socket->write(data);
     _timeoutTimer->start(_config.timeoutMs);
 }
+#endif // !Q_OS_WASM
 
 void SmtpClient::changeState(State newState) {
     _state = newState;
@@ -351,6 +453,14 @@ void SmtpClient::changeState(State newState) {
 }
 
 void SmtpClient::resetSession() {
+#ifdef Q_OS_WASM
+    if (_currentReply) {
+        _currentReply->abort();
+        _currentReply->deleteLater();
+        _currentReply = nullptr;
+    }
+    _state = State::Idle;
+#else
     _timeoutTimer->stop();
     _state = State::Idle;
     _tlsStarted = false;
@@ -360,6 +470,7 @@ void SmtpClient::resetSession() {
     if (_socket->state() != QAbstractSocket::UnconnectedState) {
         _socket->abort(); // Мгновенно закрывает сокет и вызывает disconnected
     }
+#endif
 }
 
 void SmtpClient::failCurrentMail(const QString &errorMsg) {
@@ -373,6 +484,7 @@ void SmtpClient::succeedCurrentMail() {
     emit mailSent(_currentMessage.to);
 }
 
+#ifndef Q_OS_WASM
 QByteArray SmtpClient::buildMessage() const {
     QByteArray message;
     QString boundary = "----=_Part_" + QString::number(QRandomGenerator::global()->generate());
@@ -436,6 +548,7 @@ QByteArray SmtpClient::buildMessage() const {
 
     return message;
 }
+#endif // !Q_OS_WASM
 
 QByteArray SmtpClient::encodeBase64(const QByteArray &data) const {
     return data.toBase64();
@@ -446,6 +559,7 @@ QString SmtpClient::extractFileName(const QString &filePath) const {
     return fi.fileName();
 }
 
+#ifndef Q_OS_WASM
 bool SmtpClient::verifyResponseCode(const QByteArray &response, int expectedCode) const {
     int code = extractResponseCode(response);
     return code == expectedCode;
@@ -455,3 +569,4 @@ int SmtpClient::extractResponseCode(const QByteArray &response) const {
     if (response.size() < 3) return -1;
     return response.left(3).toInt();
 }
+#endif // !Q_OS_WASM

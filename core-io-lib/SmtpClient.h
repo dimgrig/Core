@@ -4,9 +4,16 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
-#include <QSslSocket>
 #include <QQueue>
 #include <QTimer>
+
+#ifdef Q_OS_WASM
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#else
+#include <QSslSocket>
+#endif
+
 #include "core-io-lib-global.h"
 
 struct CORE_IO_LIB_EXPORT SmtpConfig {
@@ -57,6 +64,9 @@ signals:
     void allMailsProcessed();
 
 private slots:
+#ifdef Q_OS_WASM
+    void onHttpReplyFinished(QNetworkReply *reply);
+#else
     void onSocketConnected();
     void onSocketDisconnected();
     void onSocketError(QAbstractSocket::SocketError error);
@@ -64,6 +74,7 @@ private slots:
     void onSslErrors(const QList<QSslError> &errors);
     void onSocketEncrypted();
     void onTimeout();
+#endif
 
 private:
     enum class State {
@@ -88,23 +99,34 @@ private:
     };
 
     void processQueue();
+#ifndef Q_OS_WASM
     void sendNextCommand();
     void sendCommand(const QByteArray &command);
     void sendRawData(const QByteArray &data);
+#endif
     void changeState(State newState);
     void resetSession();
     void failCurrentMail(const QString &errorMsg);
     void succeedCurrentMail();
-    
+
+#ifndef Q_OS_WASM
     QByteArray buildMessage() const;
+#endif
     QByteArray encodeBase64(const QByteArray &data) const;
     QString extractFileName(const QString &filePath) const;
-    
+
+#ifndef Q_OS_WASM
     bool verifyResponseCode(const QByteArray &response, int expectedCode) const;
     int extractResponseCode(const QByteArray &response) const;
+#endif
 
-    SmtpConfig _config;
+#ifdef Q_OS_WASM
+    QNetworkAccessManager *_nam;
+    QNetworkReply *_currentReply = nullptr;
+#else
     QSslSocket *_socket;
+#endif
+    SmtpConfig _config;
     QTimer *_timeoutTimer;
     QQueue<SmtpMessage> _queue;
     SmtpMessage _currentMessage;

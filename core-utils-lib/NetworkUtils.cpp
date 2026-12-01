@@ -9,6 +9,15 @@
 #include <QNetworkInformation>
 #endif
 
+#ifdef Q_OS_WASM
+#include <QNetworkAccessManager>
+#include <QNetworkRequest>
+#include <QNetworkReply>
+#include <QEventLoop>
+#include <QUrl>
+#include <emscripten.h>
+#endif
+
 // Список надежных публичных серверов для проверки связности.
 // Используем IP-адреса, чтобы исключить зависимость от DNS-резолвинга.
 struct ConnectivityEndpoint {
@@ -30,6 +39,18 @@ static const ConnectivityEndpoint g_endpoints[] = {
 };
 
 bool NetworkUtils::hasActiveNetworkInterface() {
+#ifdef Q_OS_WASM
+    // В Wasm QNetworkInterface::allInterfaces() всегда пуст из-за песочницы браузера.
+    // Используем QNetworkInformation (читает navigator.onLine).
+#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
+    if (QNetworkInformation::loadDefaultBackend()) {
+        if (auto *info = QNetworkInformation::instance()) {
+            return info->reachability() != QNetworkInformation::Reachability::Disconnected;
+        }
+    }
+#endif
+    return true;
+#else
     const auto interfaces = QNetworkInterface::allInterfaces();
     for (const QNetworkInterface &iface : interfaces) {
         if (iface.flags().testFlag(QNetworkInterface::IsUp) &&
@@ -43,12 +64,32 @@ bool NetworkUtils::hasActiveNetworkInterface() {
         }
     }
     return false;
+#endif
 }
 
 bool NetworkUtils::checkTcpConnectivity(int timeoutMs) {
 #ifdef Q_OS_WASM
-    // В Wasm прямые TCP-сокеты недоступны, полагаемся только на QNetworkInformation
-    return false;
+    // В Wasm сырые TCP-сокеты запрещены браузером, используем HTTP HEAD запрос.
+    // Если проект собран без ASYNCIFY, QEventLoop.exec() может повесить вкладку,
+    // поэтому проверяем возможность использования или делаем запрос.
+    static QNetworkAccessManager nam;
+
+    // ВАЖНО: URL должен быть HTTPS (если сайт на HTTPS) и отдавать заголовок CORS
+    // Access-Control-Allow-Origin: * (либо быть на том же домене, что и Wasm-приложение).
+    QNetworkRequest request(QUrl("https://cloudflare.com"));
+    request.setTransferTimeout(timeoutMs);
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+
+    QNetworkReply *reply = nam.head(request);
+    QEventLoop loop;
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+
+    // Работает корректно при включенном Asyncify в Emscripten (-sASYNCIFY)
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
+
+    bool success = (reply->error() == QNetworkReply::NoError);
+    reply->deleteLater();
+    return success;
 #else
     QTcpSocket socket;
 
