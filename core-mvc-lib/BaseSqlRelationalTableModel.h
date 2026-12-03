@@ -13,6 +13,12 @@ class CORE_MVC_LIB_EXPORT BaseSqlRelationalTableModel : public QSqlRelationalTab
 public:
     explicit BaseSqlRelationalTableModel(QObject *parent= nullptr);
 
+    // Расширение: позволяет посадить модель на выделенное соединение.
+    // Нужно для таблиц, которые читаются параллельно с записями из других
+    // процессов: общий connection с чужими открытыми курсорами фиксирует
+    // WAL-снапшот, и select() перестаёт видеть свежие данные.
+    explicit BaseSqlRelationalTableModel(QObject *parent, const QSqlDatabase &db);
+
     QObject * get_parent() const {return _parent;};
 
     virtual bool save();

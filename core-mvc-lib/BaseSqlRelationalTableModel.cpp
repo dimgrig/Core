@@ -18,10 +18,16 @@
 #include "JournalAccess.h"
 
 BaseSqlRelationalTableModel::BaseSqlRelationalTableModel(QObject *parent)
-    : QSqlRelationalTableModel(parent)
+    : BaseSqlRelationalTableModel(parent, QSqlDatabase())
+{
+
+}
+
+BaseSqlRelationalTableModel::BaseSqlRelationalTableModel(QObject *parent,
+                                                         const QSqlDatabase &db)
+    : QSqlRelationalTableModel(parent, db)
 {
     _parent = parent;
-
     connect(this, &QAbstractTableModel::dataChanged, this, &BaseSqlRelationalTableModel::data_changed);
     connect(this, &QAbstractTableModel::rowsInserted, this, &BaseSqlRelationalTableModel::mark_as_modified);
     connect(this, &QAbstractTableModel::rowsRemoved, this, &BaseSqlRelationalTableModel::mark_as_modified);
