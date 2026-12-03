@@ -43,24 +43,22 @@ void DynamicListWidget::setupContextMenu()
 
 void DynamicListWidget::showContextMenu(const QPoint &pos)
 {
-    QMenu contextMenu;
+    QMenu *contextMenu = new QMenu(this);
+    contextMenu->setAttribute(Qt::WA_DeleteOnClose);
 
-    QAction *addAction = contextMenu.addAction("Добавить");
-    QAction *editAction = contextMenu.addAction("Редактировать");
-    QAction *deleteAction = contextMenu.addAction("Удалить");
+    QAction *addAction    = contextMenu->addAction(tr("Добавить"));
+    QAction *editAction   = contextMenu->addAction(tr("Редактировать"));
+    QAction *deleteAction = contextMenu->addAction(tr("Удалить"));
 
-    // Если нет выбранного элемента, отключаем Edit и Delete
-    bool hasCurrentItem = (currentItem() != nullptr);
+    const bool hasCurrentItem = (currentItem() != nullptr);
     editAction->setEnabled(hasCurrentItem);
     deleteAction->setEnabled(hasCurrentItem);
 
-    // Подключаем действия к слотам
-    connect(addAction, &QAction::triggered, this, &DynamicListWidget::onAddItem);
-    connect(editAction, &QAction::triggered, this, &DynamicListWidget::onEditItem);
+    connect(addAction,    &QAction::triggered, this, &DynamicListWidget::onAddItem);
+    connect(editAction,   &QAction::triggered, this, &DynamicListWidget::onEditItem);
     connect(deleteAction, &QAction::triggered, this, &DynamicListWidget::onDeleteItem);
 
-    // Показываем меню в позиции курсора
-    contextMenu.exec(mapToGlobal(pos));
+    contextMenu->popup(viewport()->mapToGlobal(pos));
 }
 
 void DynamicListWidget::onAddItem()

@@ -209,9 +209,11 @@ void DetailListWidget::onListViewContextMenu(const QPoint &pos)
 
     const int row = index.row();
 
-    QMenu menu;
-    QAction *repeatAction = menu.addAction("Повторить тест");
-    QAction *startAction  = menu.addAction("Запустить с теста");
+    QMenu *menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+
+    QAction *repeatAction = menu->addAction(tr("Повторить тест"));
+    QAction *startAction  = menu->addAction(tr("Запустить с теста"));
 
     connect(repeatAction, &QAction::triggered, this, [this, row]() {
         triggerRepeatByRow(row);
@@ -220,8 +222,7 @@ void DetailListWidget::onListViewContextMenu(const QPoint &pos)
         triggerStartFromByRow(row);
     });
 
-    // Показываем меню в глобальных координатах
-    menu.exec(m_listView->viewport()->mapToGlobal(pos));
+    menu->popup(m_listView->viewport()->mapToGlobal(pos));
 }
 
 int DetailListWidget::currentId() const
