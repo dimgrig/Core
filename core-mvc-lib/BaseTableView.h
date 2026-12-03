@@ -87,6 +87,8 @@ public:
 signals:
 
 public slots:
+    void fetch_model() const;
+
     void slotHeaderCustomMenuRequested(QPoint pos);
     void copy_to_clipboard(QItemSelectionModel *select);
     QString get_header();

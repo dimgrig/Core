@@ -82,21 +82,6 @@ QVariant BaseEditTableView::getDefaultValueForColumn(int column)
     }
 }
 
-void BaseEditTableView::fetch_model() const
-{
-    if (!model()) return;
-
-    int previousRowCount = -1;
-    while (this->model()->canFetchMore(QModelIndex())) {
-        int currentRowCount = model()->rowCount();
-        if (currentRowCount == previousRowCount) {
-            break;
-        }
-        previousRowCount = currentRowCount;
-        model()->fetchMore(QModelIndex());
-    }
-}
-
 bool BaseEditTableView::check_clipboard(const QAbstractItemModel *model, QVector<QStringList> &rows_v)
 {
     if (!model) return false;

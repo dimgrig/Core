@@ -50,8 +50,6 @@ public slots:
     virtual void slotDelete();
     virtual void slotCustomMenuRequested(QPoint pos);
 
-    void fetch_model() const;
-
     virtual void slotAddBefore();
     virtual void slotAddAfter();
     virtual void slotCopy();

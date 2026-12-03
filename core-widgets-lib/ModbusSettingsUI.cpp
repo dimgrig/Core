@@ -3,8 +3,9 @@
 
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QToolButton>
 #include <QSettings>
+#include <QPointer>
+#include <QToolButton>
 
 #include "CoreConfig.h"
 #include <core-modbus-lib/ModbusBase.h>

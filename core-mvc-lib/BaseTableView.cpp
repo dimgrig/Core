@@ -22,6 +22,14 @@
 
 #include "BaseTableModel.h"
 
+namespace {
+QString toCsvCell(QString value)
+{
+    value.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+    return QLatin1Char('"') + value + QLatin1Char('"');
+}
+} // namespace
+
 void get_html_header_stream(QStringList sl, QStringList sl_class, BaseTableView* tw, QTextStream &stream) {
     stream << "<thead><tr bgcolor=#f0f0f0>";
     for (int column = 0; column < sl.size(); column++) {
@@ -53,18 +61,15 @@ void get_html_row_stream(QStringList sl, BaseTableView* tw, QTextStream &stream)
     stream << "</tr>";
 }
 
-void get_csv_row_stream(QStringList sl, BaseTableView* tw, QTextStream &stream) {
+void get_csv_row_stream(QStringList sl, BaseTableView* tw, QTextStream &stream)
+{
     QStringList visible_sl;
     for (int column = 0; column < sl.size(); column++) {
-        if (tw ? (!tw->isColumnHidden(column)) : true) {
-            visible_sl << sl.at(column);
+        if (!tw || !tw->isColumnHidden(column)) {
+            visible_sl << toCsvCell(sl.at(column));
         }
     }
-
-    stream << "\"";
-    stream << visible_sl.join("\";\"");
-    stream << "\"";
-    stream << "\n";
+    stream << visible_sl.join(ELEMENTS_DELIMETER) << "\n";
 }
 
 BaseTableView::BaseTableView(QWidget *parent) :
@@ -100,6 +105,21 @@ QVariant BaseTableView::selectedRowValue(int column, int role) const {
         }
     }
     return QVariant();
+}
+
+void BaseTableView::fetch_model() const
+{
+    if (!model()) return;
+
+    int previousRowCount = -1;
+    while (this->model()->canFetchMore(QModelIndex())) {
+        int currentRowCount = model()->rowCount();
+        if (currentRowCount == previousRowCount) {
+            break;
+        }
+        previousRowCount = currentRowCount;
+        model()->fetchMore(QModelIndex());
+    }
 }
 
 void BaseTableView::closeEvent(QCloseEvent *event)
@@ -283,50 +303,49 @@ void BaseTableView::copy_to_clipboard(QItemSelectionModel *select) {
     //qCDebug(logDebug()) << this->get_text();
 }
 
-QString BaseTableView::get_header() {
+QString BaseTableView::get_header()
+{
     QStringList headers;
-    for(int column = 0; column < this->model()->columnCount(); column++) {
+    for (int column = 0; column < this->model()->columnCount(); column++) {
         if (!this->isColumnHidden(column)) {
-            headers.append(this->model()->headerData(column, Qt::Horizontal).toString().replace("\n", " ").toUtf8());
+            QString h = this->model()->headerData(column, Qt::Horizontal).toString();
+            h.replace(QLatin1Char('\n'), QLatin1Char(' '));
+            headers.append(toCsvCell(h));
         }
     }
-    QString headers_row = "\"";
-    headers_row += headers.join("\";\"");
-    headers_row += "\"";
-    headers_row += "\n";
-    return headers_row;
+    return headers.join(ELEMENTS_DELIMETER) + QLatin1Char('\n');
 }
 
-QString BaseTableView::get_text(int row) {
+QString BaseTableView::get_text(int row)
+{
     QString text;
+    if (!this->model())
+        return text;
+
     if (row == -1) {
-        for (int row_ = 0; row_ < this->model()->rowCount(); ++row_) {
-            QStringList row_sl;
-            for (int column = 0; column < this->model()->columnCount(); ++column) {
-                if (!this->isColumnHidden(column)) {
-                    QVariant data = model()->data(model()->index(row_, column));
-                    QString text = "\"";
-                    text += data.toString();
-                    text += "\"";
-                    row_sl << text;
-                }
-            }
-            text += row_sl.join(ELEMENTS_DELIMETER);
-            text += "\n";
-        }
-    } else {
+        this->fetch_model();
+    }
+
+    const int rowCount = this->model()->rowCount();
+    const int colCount = this->model()->columnCount();
+
+    auto formatRow = [this, colCount](int r) -> QString {
         QStringList row_sl;
-        for (int column = 0; column < this->model()->columnCount(); ++column) {
+        for (int column = 0; column < colCount; ++column) {
             if (!this->isColumnHidden(column)) {
-                QVariant data = model()->data(model()->index(row, column));
-                QString text = "\"";
-                text += data.toString();
-                text += "\"";
-                row_sl << text;
+                const QString cell = model()->data(model()->index(r, column)).toString();
+                row_sl << toCsvCell(cell);
             }
         }
-        text += row_sl.join(ELEMENTS_DELIMETER);
-        text += "\n";
+        return row_sl.join(ELEMENTS_DELIMETER) + QLatin1Char('\n');
+    };
+
+    if (row == -1) {
+        for (int r = 0; r < rowCount; ++r) {
+            text += formatRow(r);
+        }
+    } else if (row >= 0 && row < rowCount) {
+        text += formatRow(row);
     }
 
     return text;
@@ -442,6 +461,13 @@ void BaseTableView::get_html_head(QTextStream &stream) {
 
 void BaseTableView::get_html_table(TableType table_type, QString table_title, QString table_subtitle, QTextStream &stream, int header, int row) {
     Q_UNUSED(table_type);
+
+    if (!this->model())
+        return;
+
+    if (row == -1) {
+        this->fetch_model();
+    }
 
     auto model = this->model();
     const int rowCount = model->rowCount();
