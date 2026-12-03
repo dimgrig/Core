@@ -95,16 +95,13 @@ void information(QWidget *parent, const QString &title,
 }
 
 void error(QWidget *parent, const QString &title,
-             const QString &text, const QString &detailedText) {
+           const QString &text, const QString &detailedText)
+{
 #if QT_VERSION >= 0x040600
     QScopedPointer<MessageBox> messageBox(new MessageBox(parent));
 #else
     QSharedPointer<MessageBox> messageBox(new MessageBox(parent));
 #endif
-    if (parent)
-        messageBox->setWindowModality(Qt::WindowModal);
-    else
-        messageBox->setWindowModality(Qt::NonModal);
     messageBox->setWindowModality(Qt::NonModal);
     messageBox->setAttribute(Qt::WA_DeleteOnClose, true);
     messageBox->setWindowTitle(QString("%1 - %2")
@@ -112,9 +109,9 @@ void error(QWidget *parent, const QString &title,
     messageBox->setText(text);
     if (!detailedText.isEmpty())
         messageBox->setInformativeText(detailedText);
-    messageBox->setIcon(QMessageBox::Warning);
+    messageBox->setIcon(QMessageBox::Critical);
     messageBox->addButton(QMessageBox::Ok);
-    messageBox->exec();
+    messageBox->show();
 }
 
 void warning(QWidget *parent, const QString &title,
@@ -170,7 +167,6 @@ bool question(QWidget *parent, const QString &title,
     return messageBox->clickedButton() == yesButton;
 }
 
-
 bool okToDelete(QWidget *parent, const QString &title,
                 const QString &text, const QString &detailedText)
 {
@@ -197,6 +193,43 @@ bool okToDelete(QWidget *parent, const QString &title,
     return messageBox->clickedButton() == deleteButton;
 }
 
+void questionAsync(QWidget *parent, const QString &title,
+                   const QString &text, std::function<void(bool)> callback,
+                   const QString &detailedText,
+                   const QString &yesText, const QString &noText)
+{
+    MessageBox *messageBox = new MessageBox(parent);
+    if (parent)
+        messageBox->setWindowModality(Qt::WindowModal);
+    messageBox->setAttribute(Qt::WA_DeleteOnClose, true);
+    messageBox->setWindowTitle(QString("%1 - %2")
+                                   .arg(QApplication::applicationName()).arg(title));
+    messageBox->setText(text);
+    if (!detailedText.isEmpty())
+        messageBox->setInformativeText(detailedText);
+    messageBox->setIcon(QMessageBox::Question);
+
+    QAbstractButton *yesButton = messageBox->addButton(yesText, QMessageBox::AcceptRole);
+    messageBox->addButton(noText, QMessageBox::RejectRole);
+    messageBox->setDefaultButton(qobject_cast<QPushButton*>(yesButton));
+
+    QObject::connect(messageBox, &QMessageBox::finished, messageBox,
+                     [messageBox, yesButton, callback](int) {
+                         if (callback) {
+                             callback(messageBox->clickedButton() == yesButton);
+                         }
+                     });
+
+    messageBox->open();
+}
+
+void okToDeleteAsync(QWidget *parent, const QString &title,
+                     const QString &text, std::function<void(bool)> callback,
+                     const QString &detailedText)
+{
+    questionAsync(parent, title, text, std::move(callback), detailedText,
+                  QObject::tr("У&далить"), QObject::tr("Отме&на"));
+}
 
 void hoursMinutesSecondsForMSec(const int msec, int *hours,
                                 int *minutes, int *seconds)

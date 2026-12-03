@@ -304,7 +304,7 @@ void HTTPClient::ssl_errors(QNetworkReply *, const QList<QSslError> &errors) {
     }
 
     reply->ignoreSslErrors();
-//    if (AQP::question(this, tr("SSL Errors"),
+//    if (AQP::questionAsync(this, tr("SSL Errors"),
 //                 tr("One or more SSL errors has occurred:\n%1").arg(errorString),
 //                 "")) {
 //        _reply->ignoreSslErrors();

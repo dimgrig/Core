@@ -1,5 +1,6 @@
 #include "BaseEditTableView.h"
 
+#include <QPointer>
 #include <QVector>
 
 #include "aqp.h"
@@ -279,16 +280,22 @@ void BaseEditTableView::slotDelete()
     const QString entityForm = (itemsText.size() == 1) ? forms.first : forms.second;
 
     if (this->_confrim_deletion) {
-        if (!AQP::okToDelete(this, tr("Удаление"),
-                             QString(tr("Удалить %1 %2?")).arg(entityForm, itemsText.join(", ")))) {
-            return;
-        }
+        QPointer<BaseEditTableView> self(this);
+        AQP::okToDeleteAsync(this, tr("Удаление"),
+                             QString(tr("Удалить %1 %2?")).arg(entityForm, itemsText.join(", ")),
+                             [self, indexes](bool confirmed) {
+                                 if (self && confirmed && self->performRowDeletion(indexes)) {
+                                     self->view_repaint();
+                                 }
+                             });
+        return;
     }
 
     if (performRowDeletion(indexes)) {
         this->view_repaint();
     }
 }
+
 
 bool BaseEditTableView::performRowDeletion(const QModelIndexList& selectedRows)
 {

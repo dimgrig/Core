@@ -1,10 +1,11 @@
 #include "DynamicListWidget.h"
 
-#include "aqp.h"
-
-#include <QMenu>
 #include <QAction>
 #include <QInputDialog>
+#include <QMenu>
+#include <QPointer>
+
+#include "aqp.h"
 
 DynamicListWidget::DynamicListWidget(QWidget *parent)
     : QListWidget(parent)
@@ -135,19 +136,19 @@ void DynamicListWidget::deleteItem(QListWidgetItem *item)
 {
     if (!item) return;
 
-    if (!AQP::question(this,
-                  tr("Удаление"),
-                  tr("Удалить элемент «%1»?").arg(item->text()),
-                  QString(),                 // detailedText — пусто
-                  tr("Да"),
-                  tr("Нет")))
-        return;
-
-    // takeItem возвращает владение элементом; удаляем явно
     const int row = this->row(item);
-    if (row < 0)
-        return;
+    if (row < 0) return;
 
-    delete takeItem(row); // takeItem возвращает QListWidgetItem*
-    emit itemsChanged();
+    QPointer<DynamicListWidget> self(this);
+    AQP::questionAsync(this,
+                       tr("Удаление"),
+                       tr("Удалить элемент «%1»?").arg(item->text()),
+                       [self, row](bool confirmed) {
+                           if (!self || !confirmed) return;
+                           if (row < 0 || row >= self->count()) return;
+
+                           delete self->takeItem(row);
+                           emit self->itemsChanged();
+                       });
 }
+

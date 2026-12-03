@@ -12,6 +12,7 @@
 #include <QBuffer>
 #include <QFileDialog>
 #include <QPdfWriter>
+#include <QPointer>
 #include <QSettings>
 #include <QTextDocument>
 
@@ -152,6 +153,19 @@ void BaseTableView::saveExportData(const QByteArray& data, const QString& suffix
         }
     }
 #endif
+}
+
+void BaseTableView::requestExportOptions(std::function<void(bool pointsExport)> callback)
+{
+    const TableType type = this->get_table_type();
+    if (type == TableType_MainTable || type == TableType_CalibrationRanges) {
+        AQP::questionAsync(this,
+                           tr("Параметры экспорта"),
+                           tr("Экспортировать дополнительно измерения?"),
+                           std::move(callback));
+    } else {
+        if (callback) callback(false);
+    }
 }
 
 void BaseTableView::save_settings()
@@ -526,24 +540,18 @@ void BaseTableView::get_html(QTextStream &stream) {
     this->get_html_table(this->get_table_type(), this->_table_title, this->_table_subtitle, stream, header, row);
 }
 
-void BaseTableView::get_html_stream(QTextStream &stream)
+void BaseTableView::get_html_stream(QTextStream &stream, bool pointsExport)
 {
-    bool points_export = false;
-    this->export_options_dialog(points_export);
-
     this->get_html(stream);
 
     const TableType type = this->get_table_type();
-    if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && points_export) {
+    if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && pointsExport) {
         this->get_points_html(stream, 0);
     }
 }
 
-void BaseTableView::get_csv_stream(QTextStream &stream)
+void BaseTableView::get_csv_stream(QTextStream &stream, bool pointsExport)
 {
-    bool points_export = false;
-    this->export_options_dialog(points_export);
-
     int row = -1;
     const TableType type = this->get_table_type();
     if (type == TableType_MainTable || type == TableType_CalibrationRanges) {
@@ -555,7 +563,7 @@ void BaseTableView::get_csv_stream(QTextStream &stream)
     stream << this->get_header();
     stream << this->get_text(row);
 
-    if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && points_export) {
+    if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && pointsExport) {
         this->get_points_csv(stream, 0);
     }
 }
@@ -599,52 +607,80 @@ void BaseTableView::slot_print() {
 
 void BaseTableView::slot_export_html()
 {
-    if (this->check_empty())
-        return;
+    if (this->check_empty()) return;
 
-    QString html;
-    QTextStream stream(&html);
-    this->get_html_stream(stream);
-    saveExportData(html.toUtf8(), QStringLiteral("html"));
+    QPointer<BaseTableView> self(this);
+    requestExportOptions([self](bool pointsExport) {
+        if (!self) return;
+        QString html;
+        QTextStream stream(&html);
+        self->get_html(stream);
+        const TableType type = self->get_table_type();
+        if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && pointsExport) {
+            self->get_points_html(stream, 0);
+        }
+        self->saveExportData(html.toUtf8(), QStringLiteral("html"));
+    });
 }
 
 void BaseTableView::slot_export_pdf()
 {
-    if (this->check_empty())
-        return;
+    if (this->check_empty()) return;
 
-    QString print_string;
-    QTextStream stream(&print_string);
-    this->get_html_stream(stream);
+    QPointer<BaseTableView> self(this);
+    requestExportOptions([self](bool pointsExport) {
+        if (!self) return;
+        QString print_string;
+        QTextStream stream(&print_string);
+        self->get_html(stream);
+        const TableType type = self->get_table_type();
+        if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && pointsExport) {
+            self->get_points_html(stream, 0);
+        }
 
-    QByteArray pdfBytes;
-    QBuffer buffer(&pdfBytes);
-    buffer.open(QIODevice::WriteOnly);
+        QByteArray pdfBytes;
+        QBuffer buffer(&pdfBytes);
+        buffer.open(QIODevice::WriteOnly);
 
-    QPdfWriter writer(&buffer);
-    writer.setPageOrientation(QPageLayout::Landscape);
+        QPdfWriter writer(&buffer);
+        writer.setPageOrientation(QPageLayout::Landscape);
 
-    QTextDocument document;
-    document.setHtml(print_string);
-    document.print(&writer);
-    buffer.close();
+        QTextDocument document;
+        document.setHtml(print_string);
+        document.print(&writer);
+        buffer.close();
 
-    saveExportData(pdfBytes, QStringLiteral("pdf"));
+        self->saveExportData(pdfBytes, QStringLiteral("pdf"));
+    });
 }
 
 void BaseTableView::slot_export_csv()
 {
-    if (this->check_empty())
-        return;
+    if (this->check_empty()) return;
 
-    QString csv;
-    QTextStream stream(&csv);
-    this->get_csv_stream(stream);
+    QPointer<BaseTableView> self(this);
+    requestExportOptions([self](bool pointsExport) {
+        if (!self) return;
+        int row = -1;
+        const TableType type = self->get_table_type();
+        if (type == TableType_MainTable || type == TableType_CalibrationRanges) {
+            if (!self->selectedIndexes().empty()) {
+                row = self->selectedIndexes().front().row();
+            }
+        }
 
-    // Добавляем UTF-8 BOM, чтобы Excel на Windows корректно открывал кириллицу в CSV
-    QByteArray bytes("\xEF\xBB\xBF", 3);
-    bytes.append(csv.toUtf8());
-    saveExportData(bytes, QStringLiteral("csv"));
+        QString csv;
+        QTextStream stream(&csv);
+        stream << self->get_header();
+        stream << self->get_text(row);
+        if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && pointsExport) {
+            self->get_points_csv(stream, 0);
+        }
+
+        QByteArray bytes("\xEF\xBB\xBF", 3);
+        bytes.append(csv.toUtf8());
+        self->saveExportData(bytes, QStringLiteral("csv"));
+    });
 }
 
 void BaseTableView::slot_export_txt()
@@ -724,26 +760,4 @@ QString BaseTableView::file_dialog(QString file_suffix) {
     //qCDebug(logDebug) << filename;
 
     return filename;
-}
-
-void BaseTableView::export_options_dialog(bool &points_export) {
-    QString title;
-    QString text;
-    QString detailed_text;
-    switch (this->get_table_type()) {
-        case TableType_MainTable:
-        case TableType_CalibrationRanges:
-            title = "Параметры экспорта";
-            text = "Экспортировать дополнительно измерения?";
-            detailed_text = "";
-            points_export = AQP::question(this, title, text, detailed_text);
-        break;
-        case TableType_Measurements:
-        case TableType_Calibration:
-            //always simple export
-        break;
-        default:
-
-        break;
-    }
 }

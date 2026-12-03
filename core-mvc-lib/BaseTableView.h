@@ -102,8 +102,8 @@ public slots:
     virtual void slot_export_csv();
     virtual void slot_export_txt();
 
-    void get_html_stream(QTextStream &stream);
-    void get_csv_stream(QTextStream &stream);
+    void get_html_stream(QTextStream &stream, bool pointsExport = false);
+    void get_csv_stream(QTextStream &stream, bool pointsExport = false);
 protected slots:
     void hide_column();
     void show_column();
@@ -111,6 +111,7 @@ protected:
     void closeEvent(QCloseEvent *event) override;
     void connectHeaderSaveSignals();
     void saveExportData(const QByteArray& data, const QString& suffix);
+    void requestExportOptions(std::function<void(bool pointsExport)> callback);
 
     /// Хук: разрешено ли показывать скрытую колонку в меню заголовка (по умолчанию — да)
     virtual bool canShowColumn(int column) const { Q_UNUSED(column); return true; }
@@ -128,7 +129,6 @@ protected:
 
     bool check_empty() const;
     QString file_dialog(QString file_suffix);
-    void export_options_dialog(bool &measurements_export);
 
     QString _table_title;
     QString _table_subtitle;

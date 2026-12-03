@@ -73,6 +73,14 @@ CORE_WIDGETS_LIB_EXPORT bool question(QWidget *parent, const QString &title,
         const QString &noText=QObject::tr("&Нет"));
 CORE_WIDGETS_LIB_EXPORT bool okToDelete(QWidget *parent, const QString &title,
         const QString &text, const QString &detailedText=QString());
+CORE_WIDGETS_LIB_EXPORT void questionAsync(QWidget *parent, const QString &title,
+                                           const QString &text, std::function<void(bool)> callback,
+                                           const QString &detailedText = QString(),
+                                           const QString &yesText = QObject::tr("&Да"),
+                                           const QString &noText = QObject::tr("&Нет"));
+CORE_WIDGETS_LIB_EXPORT void okToDeleteAsync(QWidget *parent, const QString &title,
+                                             const QString &text, std::function<void(bool)> callback,
+                                             const QString &detailedText = QString());
 
 template<typename T>
 bool okToClearData(bool (T::*saveData)(), T *parent,

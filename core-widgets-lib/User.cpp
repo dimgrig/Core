@@ -170,10 +170,12 @@ void Users::_delete() {
         User_s user_s;
         user_s.from_text(item->text());
 
-        if (!AQP::okToDelete(this, "Удаление", QString("Удалить %1?").arg(user_s.name))) {
-            return;
-        }
-        this->deleteUser(user_s.name, user_s.level, user_s.password);
+        AQP::okToDeleteAsync(this, tr("Удаление"), QString(tr("Удалить %1?")).arg(user_s.name),
+                             [this, user_s](bool confirmed) {
+                                 if (confirmed) {
+                                     this->deleteUser(user_s.name, user_s.level, user_s.password);
+                                 }
+                             });
     }
 }
 
