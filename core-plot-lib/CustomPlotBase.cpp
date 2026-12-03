@@ -1,5 +1,6 @@
 #include "CustomPlotBase.h"
 
+#include <QBuffer>
 #include <QDialog>
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -9,6 +10,7 @@
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QPointer>
+#include <QTemporaryFile>
 
 // Сохранение ThresholdLine
 void ThresholdLine::saveSettings(QSettings& settings, int index) const {
@@ -717,6 +719,48 @@ void CustomPlotBase::mouseDoubleClickEvent(QMouseEvent *event) {
     QCustomPlot::mouseDoubleClickEvent(event);
 }
 
+void CustomPlotBase::showNonBlockingInfo(const QString& title, const QString& text)
+{
+    auto *msgBox = new QMessageBox(this);
+    msgBox->setWindowModality(Qt::NonModal);
+    msgBox->setAttribute(Qt::WA_DeleteOnClose, true);
+    msgBox->setIcon(QMessageBox::Information);
+    msgBox->setWindowTitle(title);
+    msgBox->setText(text);
+    msgBox->addButton(QMessageBox::Ok);
+    msgBox->show();
+}
+
+void CustomPlotBase::savePlotExportData(const QByteArray& data,
+                                        const QString& defaultFileName,
+                                        const QString& filter)
+{
+    if (data.isEmpty())
+        return;
+
+#ifdef Q_OS_WASM
+    QFileDialog::saveFileContent(data, defaultFileName);
+#else
+    const QString filename = QFileDialog::getSaveFileName(
+        this,
+        tr("%1 - Сохранить").arg(QApplication::applicationDisplayName()),
+        defaultFileName,
+        filter,
+        nullptr,
+        QFileDialog::DontUseNativeDialog);
+
+    if (!filename.isEmpty()) {
+        QFile file(filename);
+        if (file.open(QFile::WriteOnly)) {
+            file.write(data);
+            file.close();
+            showNonBlockingInfo(tr("Экспорт"),
+                                tr("График успешно экспортирован в файл:\n%1").arg(filename));
+        }
+    }
+#endif
+}
+
 void CustomPlotBase::set_scale_home() {
     // this->yAxis->rescale();
     // this->yAxis2->rescale();
@@ -765,57 +809,53 @@ void CustomPlotBase::autoscale_all() {
         this->_autorescale = 1;
 }
 
-void CustomPlotBase::export_csv() {
-    QString dir = "График " + QDateTime::currentDateTime().toString(DATE_TIME_FORMAT_WITHOUT_MS) + ".csv"; //cfg.TEST_RESULT_DIR +
-    QString filename = QFileDialog::getSaveFileName(this,
-            tr("%1 - Сохранить").arg(QApplication::applicationDisplayName()),
-            dir,
-            tr("(*.csv)"),
-            nullptr,
-            QFileDialog::DontUseNativeDialog);
+void CustomPlotBase::export_csv()
+{
+    const QString defaultName = QStringLiteral("График_%1.csv")
+                                    .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss")));
 
-    if (filename != "") {
-        QScopedPointer<QFile> file(new QFile(filename));
-        if (file.data()->open(QFile::WriteOnly | QIODevice::Append | QFile::Text)) {
-            QTextStream stream(file.data());
-            this->export_data(stream);
-            file->close();
+    QString csv;
+    QTextStream stream(&csv);
+    this->export_data(stream);
+
+    QByteArray bytes("\xEF\xBB\xBF", 3); // UTF-8 BOM для Excel
+    bytes.append(csv.toUtf8());
+    savePlotExportData(bytes, defaultName, tr("CSV файлы (*.csv)"));
+}
+
+void CustomPlotBase::export_png()
+{
+    const QString defaultName = QStringLiteral("График_%1.png")
+                                    .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss")));
+
+    QByteArray pngBytes;
+    QBuffer buffer(&pngBytes);
+    buffer.open(QIODevice::WriteOnly);
+    this->toPixmap().save(&buffer, "PNG");
+    buffer.close();
+
+    savePlotExportData(pngBytes, defaultName, tr("PNG изображения (*.png)"));
+}
+
+void CustomPlotBase::export_pdf()
+{
+    const QString defaultName = QStringLiteral("График_%1.pdf")
+                                    .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss")));
+
+    // QCustomPlot::savePdf принимает путь к файлу, поэтому в WASM пишем во временный файл MEMFS и читаем байты
+    QTemporaryFile tmpFile(QDir::tempPath() + QStringLiteral("/plot_XXXXXX.pdf"));
+    if (tmpFile.open()) {
+        const QString tmpPath = tmpFile.fileName();
+        tmpFile.close();
+
+        if (this->savePdf(tmpPath)) {
+            QFile f(tmpPath);
+            if (f.open(QIODevice::ReadOnly)) {
+                const QByteArray pdfBytes = f.readAll();
+                f.close();
+                savePlotExportData(pdfBytes, defaultName, tr("PDF документы (*.pdf)"));
+            }
         }
-
-        QMessageBox::information(this, "Экспорт", QString("График успешно экспортирован в файл:\n%1").arg(filename));
-    }
-}
-
-void CustomPlotBase::export_png() {
-    QString dir = "График " + QDateTime::currentDateTime().toString(DATE_TIME_FORMAT_WITHOUT_MS) + ".png"; //cfg.TEST_RESULT_DIR +
-    QString filename = QFileDialog::getSaveFileName(this,
-            tr("%1 - Сохранить").arg(QApplication::applicationDisplayName()),
-            dir,
-            tr("(*.png)"),
-            nullptr,
-            QFileDialog::DontUseNativeDialog);
-
-    if (filename != "") {
-        this->savePng(filename);
-
-        QMessageBox::information(this, "Экспорт", QString("График успешно экспортирован в файл:\n%1").arg(filename));
-    }
-}
-
-void CustomPlotBase::export_pdf() {
-    QString dir = "График " + QDateTime::currentDateTime().toString(DATE_TIME_FORMAT_WITHOUT_MS) + ".pdf";
-    QString filename = QFileDialog::getSaveFileName(
-        this,
-        tr("%1 - Сохранить").arg(QApplication::applicationDisplayName()),
-        dir,
-        tr("(*.pdf)"),
-        nullptr,
-        QFileDialog::DontUseNativeDialog);
-
-    if (!filename.isEmpty()) {
-        this->savePdf(filename);                   // QCustomPlot::savePdf — QPdfWriter, Gui-only
-        QMessageBox::information(this, "Экспорт",
-                                 QString("График успешно экспортирован в файл:\n%1").arg(filename));
     }
 }
 
@@ -1124,316 +1164,369 @@ void CustomPlotBase::addVerticalCursorActions(QMenu* menu) {
     }
 }
 
-void CustomPlotBase::showAxisRangeDialog(QCPAxis* axis) {
+void CustomPlotBase::showAxisRangeDialog(QCPAxis* axis)
+{
     if (!axis) return;
 
-    bool isTimeAxis = dynamic_cast<QCPAxisTickerDateTime*>(axis->ticker().data()) != nullptr;
+    const bool isTimeAxis = dynamic_cast<QCPAxisTickerDateTime*>(axis->ticker().data()) != nullptr;
 
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Диапазон оси"));
-    QVBoxLayout* mainLayout = new QVBoxLayout(&dlg);
+    auto *dlg = new QDialog(this);
+    dlg->setWindowModality(Qt::WindowModal);
+    dlg->setAttribute(Qt::WA_DeleteOnClose, true);
+    dlg->setWindowTitle(tr("Диапазон оси"));
 
-    QCheckBox* autoCheck = new QCheckBox(tr("Автомасштаб"));
+    auto *mainLayout = new QVBoxLayout(dlg);
+    auto *autoCheck = new QCheckBox(tr("Автомасштаб"), dlg);
     mainLayout->addWidget(autoCheck);
 
-    QWidget* rangeWidget = new QWidget;
-    QHBoxLayout* rangeLayout = new QHBoxLayout(rangeWidget);
-    rangeLayout->setContentsMargins(0,0,0,0);
+    auto *rangeWidget = new QWidget(dlg);
+    auto *rangeLayout = new QHBoxLayout(rangeWidget);
+    rangeLayout->setContentsMargins(0, 0, 0, 0);
     mainLayout->addWidget(rangeWidget);
 
-    // Переменные для захвата в лямбды
-    QPointer<QDateTimeEdit> minTimeEdit, maxTimeEdit;
-    QPointer<QDoubleSpinBox> minSpin, maxSpin;
+    QPointer<CustomPlotBase> self(this);
+    QPointer<QCPAxis> safeAxis(axis);
 
     if (isTimeAxis) {
-        minTimeEdit = new QDateTimeEdit;
-        maxTimeEdit = new QDateTimeEdit;
+        auto *minTimeEdit = new QDateTimeEdit(rangeWidget);
+        auto *maxTimeEdit = new QDateTimeEdit(rangeWidget);
         minTimeEdit->setDisplayFormat(DATE_TIME_FORMAT_WITHOUT_MS);
         maxTimeEdit->setDisplayFormat(DATE_TIME_FORMAT_WITHOUT_MS);
         minTimeEdit->setCalendarPopup(true);
         maxTimeEdit->setCalendarPopup(true);
 
-        rangeLayout->addWidget(new QLabel(tr("От:")));
+        rangeLayout->addWidget(new QLabel(tr("От:"), rangeWidget));
         rangeLayout->addWidget(minTimeEdit);
-        rangeLayout->addWidget(new QLabel(tr("До:")));
+        rangeLayout->addWidget(new QLabel(tr("До:"), rangeWidget));
         rangeLayout->addWidget(maxTimeEdit);
 
-        // Текущий диапазон
-        QCPRange range = axis->range();
+        const QCPRange range = axis->range();
         minTimeEdit->setDateTime(QDateTime::fromSecsSinceEpoch(range.lower));
         maxTimeEdit->setDateTime(QDateTime::fromSecsSinceEpoch(range.upper));
 
-        auto applyFunc = [this, axis, autoCheck, minTimeEdit, maxTimeEdit, &dlg]() {
+        connect(dlg, &QDialog::accepted, dlg, [self, safeAxis, autoCheck, minTimeEdit, maxTimeEdit]() {
+            if (!self || !safeAxis) return;
             if (autoCheck->isChecked()) {
-                set_autorescale(true);
-                axis->rescale();
+                self->set_autorescale(true);
+                safeAxis->rescale();
             } else {
-                set_autorescale(false);
-                qint64 lower = minTimeEdit->dateTime().toSecsSinceEpoch();
-                qint64 upper = maxTimeEdit->dateTime().toSecsSinceEpoch();
+                self->set_autorescale(false);
+                const qint64 lower = minTimeEdit->dateTime().toSecsSinceEpoch();
+                const qint64 upper = maxTimeEdit->dateTime().toSecsSinceEpoch();
                 if (lower < upper)
-                    axis->setRange(lower, upper);
+                    safeAxis->setRange(lower, upper);
             }
-            replot();
-        };
-
-        QObject::connect(autoCheck, &QCheckBox::toggled, rangeWidget, [rangeWidget](bool checked) {
-            rangeWidget->setEnabled(!checked); // при авто поля ввода недоступны
+            self->replot();
         });
-        QObject::connect(&dlg, &QDialog::accepted, applyFunc);
     } else {
-        minSpin = new QDoubleSpinBox;
-        maxSpin = new QDoubleSpinBox;
+        auto *minSpin = new QDoubleSpinBox(rangeWidget);
+        auto *maxSpin = new QDoubleSpinBox(rangeWidget);
         minSpin->setRange(-1e9, 1e9);
         maxSpin->setRange(-1e9, 1e9);
         minSpin->setDecimals(6);
         maxSpin->setDecimals(6);
 
-        rangeLayout->addWidget(new QLabel(tr("От:")));
+        rangeLayout->addWidget(new QLabel(tr("От:"), rangeWidget));
         rangeLayout->addWidget(minSpin);
-        rangeLayout->addWidget(new QLabel(tr("До:")));
+        rangeLayout->addWidget(new QLabel(tr("До:"), rangeWidget));
         rangeLayout->addWidget(maxSpin);
 
-        QCPRange range = axis->range();
+        const QCPRange range = axis->range();
         minSpin->setValue(range.lower);
         maxSpin->setValue(range.upper);
 
-        auto applyFunc = [this, axis, autoCheck, minSpin, maxSpin, &dlg]() {
+        connect(dlg, &QDialog::accepted, dlg, [self, safeAxis, autoCheck, minSpin, maxSpin]() {
+            if (!self || !safeAxis) return;
             if (autoCheck->isChecked()) {
-                set_autorescale(true);
-                axis->rescale();
+                self->set_autorescale(true);
+                safeAxis->rescale();
             } else {
-                set_autorescale(false);
-                double lower = minSpin->value();
-                double upper = maxSpin->value();
+                self->set_autorescale(false);
+                const double lower = minSpin->value();
+                const double upper = maxSpin->value();
                 if (lower < upper)
-                    axis->setRange(lower, upper);
+                    safeAxis->setRange(lower, upper);
             }
-            replot();
-        };
-
-        QObject::connect(autoCheck, &QCheckBox::toggled, rangeWidget, [rangeWidget](bool checked) {
-            rangeWidget->setEnabled(!checked);
+            self->replot();
         });
-        QObject::connect(&dlg, &QDialog::accepted, applyFunc);
     }
+
+    connect(autoCheck, &QCheckBox::toggled, rangeWidget, [rangeWidget](bool checked) {
+        rangeWidget->setEnabled(!checked);
+    });
 
     autoCheck->setChecked(_autorescale);
     rangeWidget->setEnabled(!_autorescale);
 
-    QDialogButtonBox* buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    QObject::connect(buttonBox, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    QObject::connect(buttonBox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    auto *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dlg);
+    connect(buttonBox, &QDialogButtonBox::accepted, dlg, &QDialog::accept);
+    connect(buttonBox, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
     mainLayout->addWidget(buttonBox);
 
-    dlg.exec();
+    dlg->open();
 }
 
-void CustomPlotBase::showAddThresholdDialog() {
-    // Сбор видимых осей Y
+void CustomPlotBase::showAddThresholdDialog()
+{
     QList<QCPAxis*> yAxes;
     yAxes << yAxis;
     for (QCPAxis* ax : _rightAxes) {
-        if (ax->visible()) yAxes << ax;
+        if (ax && ax->visible()) yAxes << ax;
     }
     if (yAxes.isEmpty()) return;
 
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Новая пороговая линия"));
-    QFormLayout* form = new QFormLayout(&dlg);
+    auto *dlg = new QDialog(this);
+    dlg->setWindowModality(Qt::WindowModal);
+    dlg->setAttribute(Qt::WA_DeleteOnClose, true);
+    dlg->setWindowTitle(tr("Новая пороговая линия"));
 
-    QComboBox* axisCombo = new QComboBox;
+    auto *form = new QFormLayout(dlg);
+
+    auto *axisCombo = new QComboBox(dlg);
     for (QCPAxis* ax : yAxes)
         axisCombo->addItem(ax->label());
     form->addRow(tr("Ось:"), axisCombo);
 
-    QDoubleSpinBox* valueSpin = new QDoubleSpinBox;
+    auto *valueSpin = new QDoubleSpinBox(dlg);
     valueSpin->setRange(-1e9, 1e9);
     valueSpin->setDecimals(4);
     form->addRow(tr("Значение:"), valueSpin);
 
-    QPushButton* colorBtn = new QPushButton;
-    QColor color = Qt::red;
-    colorBtn->setStyleSheet(QString("background-color: %1").arg(color.name()));
+    auto *colorBtn = new QPushButton(dlg);
+    auto colorPtr = std::make_shared<QColor>(Qt::red);
+    colorBtn->setStyleSheet(QString("background-color: %1").arg(colorPtr->name()));
     form->addRow(tr("Цвет:"), colorBtn);
-    QObject::connect(colorBtn, &QPushButton::clicked, &dlg, [&color, colorBtn]() {
-        QColor newColor = QColorDialog::getColor(color, nullptr, tr("Цвет линии"));
-        if (newColor.isValid()) {
-            color = newColor;
-            colorBtn->setStyleSheet(QString("background-color: %1").arg(color.name()));
-        }
+
+    connect(colorBtn, &QPushButton::clicked, dlg, [dlg, colorPtr, colorBtn]() {
+        auto *colorDlg = new QColorDialog(*colorPtr, dlg);
+        colorDlg->setWindowModality(Qt::WindowModal);
+        colorDlg->setAttribute(Qt::WA_DeleteOnClose, true);
+        colorDlg->setWindowTitle(tr("Цвет линии"));
+
+        connect(colorDlg, &QColorDialog::accepted, colorDlg, [colorDlg, colorPtr, colorBtn]() {
+            const QColor newColor = colorDlg->selectedColor();
+            if (newColor.isValid()) {
+                *colorPtr = newColor;
+                colorBtn->setStyleSheet(QString("background-color: %1").arg(newColor.name()));
+            }
+        });
+        colorDlg->open();
     });
 
-    QComboBox* styleCombo = new QComboBox;
+    auto *styleCombo = new QComboBox(dlg);
     styleCombo->addItems({ tr("Сплошная"), tr("Пунктир"), tr("Тире"), tr("Штрих-пунктир") });
     form->addRow(tr("Стиль:"), styleCombo);
 
-    QSpinBox* widthSpin = new QSpinBox;
+    auto *widthSpin = new QSpinBox(dlg);
     widthSpin->setRange(1, 10);
     widthSpin->setValue(1);
     form->addRow(tr("Толщина:"), widthSpin);
 
-    QLineEdit* textEdit = new QLineEdit;
-    form->addRow(tr("Метка:"), textEdit);
+    auto *textEdit = new QLineEdit(dlg);
     textEdit->setText(QString("%1 %2").arg(QLocale::system().toString(valueSpin->value(), 'f', 3), axisCombo->currentText()));
+    form->addRow(tr("Метка:"), textEdit);
 
-    QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dlg);
     form->addRow(buttons);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
 
-    if (dlg.exec() == QDialog::Accepted) {
-        QCPAxis* axis = yAxes[axisCombo->currentIndex()];
-        double value = valueSpin->value();
-        Qt::PenStyle style = static_cast<Qt::PenStyle>(Qt::SolidLine + styleCombo->currentIndex()); // простой маппинг
-        int width = widthSpin->value();
-        QString text = textEdit->text();
-        addThresholdLine(axis, value, color, style, width, text);
-    }
+    QPointer<CustomPlotBase> self(this);
+    connect(dlg, &QDialog::accepted, dlg, [self, yAxes, axisCombo, valueSpin, colorPtr, styleCombo, widthSpin, textEdit]() {
+        if (!self) return;
+        const int idx = axisCombo->currentIndex();
+        if (idx < 0 || idx >= yAxes.size() || !yAxes[idx]) return;
+
+        const double value = valueSpin->value();
+        const Qt::PenStyle style = static_cast<Qt::PenStyle>(Qt::SolidLine + styleCombo->currentIndex());
+        const int width = widthSpin->value();
+        const QString text = textEdit->text();
+        self->addThresholdLine(yAxes[idx], value, *colorPtr, style, width, text);
+    });
+
+    dlg->open();
 }
 
-void CustomPlotBase::showEditThresholdDialog(int index) {
+void CustomPlotBase::showEditThresholdDialog(int index)
+{
     if (index < 0 || index >= _thresholdLines.size()) return;
-    ThresholdLine& tl = _thresholdLines[index];
+    const ThresholdLine& tl = _thresholdLines[index];
 
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Редактировать пороговую линию"));
-    QFormLayout* form = new QFormLayout(&dlg);
+    auto *dlg = new QDialog(this);
+    dlg->setWindowModality(Qt::WindowModal);
+    dlg->setAttribute(Qt::WA_DeleteOnClose, true);
+    dlg->setWindowTitle(tr("Редактировать пороговую линию"));
 
-    // Ось (только просмотр)
-    QLineEdit* axisEdit = new QLineEdit(tl.axis->label());
+    auto *form = new QFormLayout(dlg);
+
+    auto *axisEdit = new QLineEdit(tl.axis ? tl.axis->label() : QString(), dlg);
     axisEdit->setReadOnly(true);
     form->addRow(tr("Ось:"), axisEdit);
 
-    QDoubleSpinBox* valueSpin = new QDoubleSpinBox;
+    auto *valueSpin = new QDoubleSpinBox(dlg);
     valueSpin->setRange(-1e9, 1e9);
     valueSpin->setDecimals(4);
     valueSpin->setValue(tl.value);
     form->addRow(tr("Значение:"), valueSpin);
 
-    QPushButton* colorBtn = new QPushButton;
-    QColor color = tl.color;
-    colorBtn->setStyleSheet(QString("background-color: %1").arg(color.name()));
+    auto *colorBtn = new QPushButton(dlg);
+    auto colorPtr = std::make_shared<QColor>(tl.color);
+    colorBtn->setStyleSheet(QString("background-color: %1").arg(colorPtr->name()));
     form->addRow(tr("Цвет:"), colorBtn);
-    QObject::connect(colorBtn, &QPushButton::clicked, &dlg, [&color, colorBtn]() {
-        QColor newColor = QColorDialog::getColor(color, nullptr, tr("Цвет линии"));
-        if (newColor.isValid()) {
-            color = newColor;
-            colorBtn->setStyleSheet(QString("background-color: %1").arg(color.name()));
-        }
+
+    connect(colorBtn, &QPushButton::clicked, dlg, [dlg, colorPtr, colorBtn]() {
+        auto *colorDlg = new QColorDialog(*colorPtr, dlg);
+        colorDlg->setWindowModality(Qt::WindowModal);
+        colorDlg->setAttribute(Qt::WA_DeleteOnClose, true);
+        colorDlg->setWindowTitle(tr("Цвет линии"));
+
+        connect(colorDlg, &QColorDialog::accepted, colorDlg, [colorDlg, colorPtr, colorBtn]() {
+            const QColor newColor = colorDlg->selectedColor();
+            if (newColor.isValid()) {
+                *colorPtr = newColor;
+                colorBtn->setStyleSheet(QString("background-color: %1").arg(newColor.name()));
+            }
+        });
+        colorDlg->open();
     });
 
-    QComboBox* styleCombo = new QComboBox;
+    auto *styleCombo = new QComboBox(dlg);
     styleCombo->addItems({ tr("Сплошная"), tr("Пунктир"), tr("Тире"), tr("Штрих-пунктир") });
     styleCombo->setCurrentIndex(tl.style - Qt::SolidLine);
     form->addRow(tr("Стиль:"), styleCombo);
 
-    QSpinBox* widthSpin = new QSpinBox;
+    auto *widthSpin = new QSpinBox(dlg);
     widthSpin->setRange(1, 10);
     widthSpin->setValue(tl.width);
     form->addRow(tr("Толщина:"), widthSpin);
 
-    QLineEdit* textEdit = new QLineEdit(tl.text);
+    auto *textEdit = new QLineEdit(tl.text, dlg);
     form->addRow(tr("Метка:"), textEdit);
 
-    QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dlg);
     QPushButton* deleteBtn = buttons->addButton(tr("Удалить"), QDialogButtonBox::DestructiveRole);
     form->addRow(buttons);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-    QObject::connect(deleteBtn, &QPushButton::clicked, &dlg, [&]() {
-        removeThresholdLine(index);
-        dlg.reject();
+
+    QPointer<CustomPlotBase> self(this);
+    connect(buttons, &QDialogButtonBox::accepted, dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
+    connect(deleteBtn, &QPushButton::clicked, dlg, [self, index, dlg]() {
+        if (self) {
+            self->removeThresholdLine(index);
+        }
+        dlg->reject();
     });
 
-    if (dlg.exec() == QDialog::Accepted) {
-        tl.value = valueSpin->value();
-        tl.color = color;
-        tl.style = static_cast<Qt::PenStyle>(Qt::SolidLine + styleCombo->currentIndex());
-        tl.width = widthSpin->value();
-        tl.text = textEdit->text();
+    connect(dlg, &QDialog::accepted, dlg, [self, index, valueSpin, colorPtr, styleCombo, widthSpin, textEdit]() {
+        if (!self || index < 0 || index >= self->_thresholdLines.size()) return;
+        ThresholdLine& item = self->_thresholdLines[index];
 
-        // Обновить графические элементы
-        if (tl.line) {
-            tl.line->setPen(QPen(tl.color, tl.width, tl.style));
-            // Обновим координаты сразу
-            QCPRange xRange = xAxis->range();
-            tl.line->point1->setCoords(xRange.lower, tl.value);
-            tl.line->point2->setCoords(xRange.upper, tl.value);
+        item.value = valueSpin->value();
+        item.color = *colorPtr;
+        item.style = static_cast<Qt::PenStyle>(Qt::SolidLine + styleCombo->currentIndex());
+        item.width = widthSpin->value();
+        item.text  = textEdit->text();
+
+        if (item.line) {
+            item.line->setPen(QPen(item.color, item.width, item.style));
+            const QCPRange xRange = self->xAxis->range();
+            item.line->point1->setCoords(xRange.lower, item.value);
+            item.line->point2->setCoords(xRange.upper, item.value);
         }
-        if (tl.label) {
-            tl.label->setText(tl.text);
-            if (tl.text.isEmpty())
-                tl.label->setVisible(false);
-            else
-                tl.label->setVisible(true);
-            QCPRange yRange = tl.axis->range();
+        if (item.label && item.axis) {
+            item.label->setText(item.text);
+            item.label->setVisible(!item.text.isEmpty());
+            const QCPRange yRange = item.axis->range();
             double offset = (yRange.upper - yRange.lower) * 0.02;
             if (qFuzzyIsNull(offset)) offset = 1.0;
-            tl.label->position->setCoords(xAxis->range().upper, tl.value + offset);
-            tl.label->setPen(QPen(tl.color));
+            item.label->position->setCoords(self->xAxis->range().upper, item.value + offset);
+            item.label->setPen(QPen(item.color));
         }
-        replot();
-        saveThresholdLines();
-    }
+        self->replot();
+        self->saveThresholdLines();
+    });
+
+    dlg->open();
 }
 
-void CustomPlotBase::showAddVerticalCursorDialog() {
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Новый вертикальный курсор"));
-    QFormLayout* form = new QFormLayout(&dlg);
+void CustomPlotBase::showAddVerticalCursorDialog()
+{
+    auto *dlg = new QDialog(this);
+    dlg->setWindowModality(Qt::WindowModal);
+    dlg->setAttribute(Qt::WA_DeleteOnClose, true);
+    dlg->setWindowTitle(tr("Новый вертикальный курсор"));
 
-    QDateTimeEdit* dateEdit = new QDateTimeEdit;
+    auto *form = new QFormLayout(dlg);
+    auto *dateEdit = new QDateTimeEdit(dlg);
     dateEdit->setDisplayFormat(DATE_TIME_FORMAT_WITHOUT_MS);
     dateEdit->setDateTime(QDateTime::currentDateTime());
     form->addRow(tr("Время:"), dateEdit);
 
-    QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dlg);
     form->addRow(buttons);
-    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
 
-    if (dlg.exec() == QDialog::Accepted) {
-        double x = dateEdit->dateTime().toSecsSinceEpoch();
-        addVerticalCursor(x, Qt::blue, 1);
-    }
+    QPointer<CustomPlotBase> self(this);
+    connect(dlg, &QDialog::accepted, dlg, [self, dateEdit]() {
+        if (!self) return;
+        const double x = dateEdit->dateTime().toSecsSinceEpoch();
+        self->addVerticalCursor(x, Qt::blue, 1);
+    });
+
+    dlg->open();
 }
 
-void CustomPlotBase::showEditVerticalCursorDialog(int index) {
+void CustomPlotBase::showEditVerticalCursorDialog(int index)
+{
     if (index < 0 || index >= _verticalCursors.size()) return;
-    VerticalCursor& vc = _verticalCursors[index];
+    const VerticalCursor& vc = _verticalCursors[index];
 
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Редактировать курсор"));
-    QFormLayout* form = new QFormLayout(&dlg);
+    auto *dlg = new QDialog(this);
+    dlg->setWindowModality(Qt::WindowModal);
+    dlg->setAttribute(Qt::WA_DeleteOnClose, true);
+    dlg->setWindowTitle(tr("Редактировать курсор"));
 
-    QDateTimeEdit* dateEdit = new QDateTimeEdit;
+    auto *form = new QFormLayout(dlg);
+    auto *dateEdit = new QDateTimeEdit(dlg);
     dateEdit->setDisplayFormat(DATE_TIME_FORMAT_WITHOUT_MS);
     dateEdit->setDateTime(QDateTime::fromSecsSinceEpoch(vc.xValue));
     form->addRow(tr("Время:"), dateEdit);
 
-    QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dlg);
     QPushButton* deleteBtn = buttons->addButton(tr("Удалить"), QDialogButtonBox::DestructiveRole);
     form->addRow(buttons);
-    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-    connect(deleteBtn, &QPushButton::clicked, &dlg, [&]() { removeVerticalCursor(index); dlg.reject(); });
 
-    if (dlg.exec() == QDialog::Accepted) {
-        double newX = dateEdit->dateTime().toSecsSinceEpoch();
-        if (newX != vc.xValue) {
-            vc.xValue = newX;
-            vc.labelText = dateEdit->dateTime().toString(DATE_TIME_FORMAT_WITHOUT_MS);
-            if (vc.line) {
-                vc.line->point1->setCoords(newX, vc.line->point1->coords().y());
-                vc.line->point2->setCoords(newX, vc.line->point2->coords().y());
-            }
-            if (vc.label) {
-                vc.label->setText(vc.labelText);
-                vc.label->position->setCoords(newX, vc.label->position->coords().y());
-            }
-            replot();
-            saveVerticalCursors();
+    QPointer<CustomPlotBase> self(this);
+    connect(buttons, &QDialogButtonBox::accepted, dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
+    connect(deleteBtn, &QPushButton::clicked, dlg, [self, index, dlg]() {
+        if (self) {
+            self->removeVerticalCursor(index);
         }
-    }
+        dlg->reject();
+    });
+
+    connect(dlg, &QDialog::accepted, dlg, [self, index, dateEdit]() {
+        if (!self || index < 0 || index >= self->_verticalCursors.size()) return;
+        VerticalCursor& item = self->_verticalCursors[index];
+
+        const double newX = dateEdit->dateTime().toSecsSinceEpoch();
+        if (!qFuzzyCompare(newX, item.xValue)) {
+            item.xValue = newX;
+            item.labelText = dateEdit->dateTime().toString(DATE_TIME_FORMAT_WITHOUT_MS);
+            if (item.line) {
+                item.line->point1->setCoords(newX, item.line->point1->coords().y());
+                item.line->point2->setCoords(newX, item.line->point2->coords().y());
+            }
+            if (item.label) {
+                item.label->setText(item.labelText);
+                item.label->position->setCoords(newX, item.label->position->coords().y());
+            }
+            self->replot();
+            self->saveVerticalCursors();
+        }
+    });
+
+    dlg->open();
 }

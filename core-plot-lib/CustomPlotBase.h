@@ -174,6 +174,9 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
 
+    void savePlotExportData(const QByteArray& data, const QString& defaultFileName, const QString& filter);
+    void showNonBlockingInfo(const QString& title, const QString& text);
+
     std::unique_ptr<CursorManager> _cursorManager;
     std::unique_ptr<StatsManager> _statsManager;
 

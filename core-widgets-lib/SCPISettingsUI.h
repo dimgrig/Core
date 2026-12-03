@@ -7,6 +7,8 @@
 #include <core-io-lib/SCPISettings.h>
 #include <core-io-lib/ScpiDevice.h>
 
+#include "aqp.h"
+
 #include "core-widgets-lib-global.h"
 
 namespace Ui { class fscpi_settings; }
@@ -41,13 +43,14 @@ private:
 };
 
 template<typename F>
-void safe_device_call(QWidget *parent, F &&f) {
+void safe_device_call(QWidget *parent, F &&f)
+{
     try {
         f();
     } catch (const ScpiDevice::ScpiDeviceError &err) {
-        QMessageBox::warning(parent, "Ошибка связи с устройством", err.what());
+        AQP::warning(parent, QObject::tr("Ошибка связи с устройством"), err.what());
     } catch (const std::exception &err) {
-        QMessageBox::warning(parent, "Неизвестная ошибка", err.what());
+        AQP::warning(parent, QObject::tr("Неизвестная ошибка"), err.what());
     }
 }
 

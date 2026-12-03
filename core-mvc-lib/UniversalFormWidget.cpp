@@ -332,14 +332,26 @@ void UniversalFormWidget::openDelegateEditor(int column)
     delegate->setEditorData(editor, index);
 
     if (QDialog *dialog = qobject_cast<QDialog*>(editor)) {
+        dialog->setWindowModality(Qt::WindowModal);
+        dialog->setAttribute(Qt::WA_DeleteOnClose, true);
         if (m_tableView)
             dialog->setProperty("tableView", QVariant::fromValue<QWidget*>(m_tableView));
-        if (dialog->exec() == QDialog::Accepted) {
-            delegate->setModelData(editor, const_cast<QAbstractItemModel*>(m_model),
-                                   const_cast<QModelIndex&>(index));
-            updateDisplay();
-        }
-        editor->deleteLater();
+
+        QPointer<UniversalFormWidget> self(this);
+        QPointer<QAbstractItemDelegate> safeDelegate(delegate);
+        QPointer<QDialog> safeDialog(dialog);
+        const QPersistentModelIndex persistentIndex(index);
+
+        connect(dialog, &QDialog::finished, dialog,
+                [self, safeDelegate, safeDialog, persistentIndex](int result) {
+                    if (self && safeDelegate && safeDialog && result == QDialog::Accepted && persistentIndex.isValid()) {
+                        QModelIndex idx = persistentIndex;
+                        safeDelegate->setModelData(safeDialog, const_cast<QAbstractItemModel*>(self->m_model), idx);
+                        self->updateDisplay();
+                    }
+                });
+
+        dialog->open();
         return;
     }
 

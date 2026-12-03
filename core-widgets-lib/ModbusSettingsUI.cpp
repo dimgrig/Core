@@ -176,7 +176,33 @@ ModbusSettings ModbusSettingsUI::write_config(){
     return modbus_settings;
 }
 
-void ModbusSettingsUI::load_config() {
+void ModbusSettingsUI::load_config()
+{
+#ifdef Q_OS_WASM
+    QPointer<ModbusSettingsUI> self(this);
+    QFileDialog::getOpenFileContent(
+        tr("Конфигурация (*.json *.csv);;JSON (*.json);;CSV (*.csv)"),
+        [self](const QString &fileName, const QByteArray &fileContent) {
+            if (!self || fileName.isEmpty())
+                return;
+
+            const QFileInfo fi(fileName);
+            const QString suffix = fi.suffix().toLower();
+            if (suffix != "json" && suffix != "csv")
+                return;
+
+            // Сохраняем загруженный из браузера файл в MEMFS, чтобы передать валидный путь
+            const QString tempPath = QDir::tempPath() + "/" + fi.fileName();
+            QFile out(tempPath);
+            if (out.open(QIODevice::WriteOnly)) {
+                out.write(fileContent);
+                out.close();
+
+                self->ui->le_config->setText(tempPath);
+                emit self->config_changed(tempPath);
+            }
+        });
+#else
     auto path = this->ui->le_config->text();
     QDir dir;
     QFileInfo fileinfo(path);
@@ -188,9 +214,9 @@ void ModbusSettingsUI::load_config() {
 
     QString filename = QFileDialog::getOpenFileName(
         this,
-        "Файл конфигурации регистров",
+        tr("Файл конфигурации регистров"),
         dir.path(),
-        "Конфигурация (*.json *.csv);;JSON (*.json);;CSV (*.csv)");
+        tr("Конфигурация (*.json *.csv);;JSON (*.json);;CSV (*.csv)"));
     fileinfo = QFileInfo(filename);
     if (fileinfo.isFile()) {
         const QString suffix = fileinfo.suffix().toLower();
@@ -199,6 +225,7 @@ void ModbusSettingsUI::load_config() {
             emit config_changed(filename);
         }
     }
+#endif
 }
 
 void ModbusSettingsUI::set_config(QString config) {

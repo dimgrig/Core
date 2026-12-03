@@ -3,6 +3,7 @@
 #include "ui_Users.h"
 
 #include <QInputDialog>
+#include <QPointer>
 #include <QSettings>
 #include <QTemporaryFile>
 
@@ -305,29 +306,30 @@ void Users::onSetDefault() {
                       }, QLineEdit::Password);
 }
 
-void Users::onClearDefault() {
-    // Проверяем, что текущий пользователь может сбрасывать настройки
-    QString currentRole = QString::fromStdString(auth_user.user.level);
+void Users::onClearDefault()
+{
+    const QString currentRole = QString::fromStdString(auth_user.user.level);
     if (!_roleManager || (!_roleManager->isAdmin(currentRole) && !_roleManager->isDeveloper(currentRole))) {
         AQP::warning(this, tr("Внимание"), tr("Ошибка"), tr("Недостаточно прав для сброса"), 0, 3000);
         return;
     }
 
-    // Запрашиваем подтверждение
-    int ret = QMessageBox::question(this, tr("Подтверждение"),
-                                     tr("Вы действительно хотите сбросить пользователя по умолчанию?"),
-                                     QMessageBox::Yes | QMessageBox::No);
-    if (ret == QMessageBox::Yes) {
-        clearDefaultUser();
-        this->ui->l_defaultUser->setText("");
-        AQP::information(this, tr("Информация"), tr("Пользователь по умолчанию сброшен"));
-    }
+    QPointer<Users> self(this);
+    AQP::questionAsync(this, tr("Подтверждение"),
+                       tr("Вы действительно хотите сбросить пользователя по умолчанию?"),
+                       [self](bool confirmed) {
+                           if (!self || !confirmed) return;
 
-    if (auto* j = JournalAccess::journal()) {
-        j->info(Category::Users,
-                QString("Пользователь по умолчанию сброшен (инициатор: \"%1\")")
-                    .arg(auth_user.user.name));
-    }
+                           self->clearDefaultUser();
+                           self->ui->l_defaultUser->setText("");
+                           AQP::information(self, tr("Информация"), tr("Пользователь по умолчанию сброшен"));
+
+                           if (auto* j = JournalAccess::journal()) {
+                               j->info(Category::Users,
+                                       QStringLiteral("Пользователь по умолчанию сброшен (инициатор: \"%1\")")
+                                           .arg(auth_user.user.name));
+                           }
+                       });
 }
 
 void Users::load() {
