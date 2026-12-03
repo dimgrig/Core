@@ -20,7 +20,12 @@ AboutPanel::AboutPanel(QWidget *parent,
 
     this->setWindowTitle("О программе");
 
+#ifdef Q_OS_WASM
+    this->setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+    this->setWindowModality(Qt::WindowModal); // или Qt::ApplicationModal
+#else
     this->setWindowFlags(Qt::Window);
+#endif
 
     this->ui->l_organization_pixmap->setPixmap(_organization_pixmap);
     this->ui->l_application_pixmap->setPixmap(_application_pixmap);

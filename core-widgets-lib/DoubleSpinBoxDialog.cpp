@@ -6,7 +6,12 @@ DoubleSpinBoxDialog::DoubleSpinBoxDialog(QWidget *parent) :
         ui(new Ui::fdoublespinbox_dialog) {
     ui->setupUi(this);
 
+#ifdef Q_OS_WASM
+    this->setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+    this->setWindowModality(Qt::WindowModal); // или Qt::ApplicationModal
+#else
     this->setWindowFlags(Qt::Window);
+#endif
 
     this->setWindowTitle("");
 
