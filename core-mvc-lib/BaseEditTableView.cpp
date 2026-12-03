@@ -1,5 +1,7 @@
 #include "BaseEditTableView.h"
 
+#include <QSqlRelationalTableModel>
+#include <QSqlError>
 #include <QPointer>
 #include <QVector>
 
@@ -52,6 +54,58 @@ bool BaseEditTableView::ensureEditable()
         return false;
     }
     return true;
+}
+
+int BaseEditTableView::nextIdInColumn(int idColumn) const
+{
+    if (!this->model())
+        return 1;
+
+    int maxVal = 0;
+    const int rows = this->model()->rowCount();
+    for (int r = 0; r < rows; ++r) {
+        const int val = this->model()->index(r, idColumn).data().toInt();
+        if (val > maxVal) {
+            maxVal = val;
+        }
+    }
+    return maxVal + 1;
+}
+
+bool BaseEditTableView::performSqlRelationalDeletion(const QModelIndexList& selectedRows,
+                                                     const QString& tableNameForLog,
+                                                     bool selectLastAfter)
+{
+    auto *sqlModel = qobject_cast<QSqlRelationalTableModel*>(this->model());
+    if (!sqlModel)
+        return false;
+
+    sqlModel->database().transaction();
+    bool error = false;
+    for (auto it = selectedRows.rbegin(); it != selectedRows.rend(); ++it) {
+        if (!this->model()->removeRow(it->row(), it->parent())) {
+            error = true;
+            break;
+        }
+    }
+
+    if (!error && sqlModel->submitAll()) {
+        sqlModel->database().commit();
+        sqlModel->select();
+        if (selectLastAfter) {
+            this->fetch_model();
+            if (this->model()->rowCount() > 0) {
+                this->selectRow(this->model()->rowCount() - 1);
+            }
+        }
+        return true;
+    }
+
+    sqlModel->database().rollback();
+    AQP::warning(this, tr("Внимание"), tr("Не удалось сохранить изменения."),
+                 tableNameForLog + " " + sqlModel->lastError().text(), 0, 10000);
+    qCWarning(logWarning()) << "Не удалось сохранить изменения:" << tableNameForLog << sqlModel->lastError().text();
+    return false;
 }
 
 QVariant BaseEditTableView::getDefaultValueForColumn(int column)

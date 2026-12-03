@@ -97,6 +97,14 @@ protected:
         Q_UNUSED(menu); Q_UNUSED(hasSelection);
     }
 
+    /// Вычисляет max(idColumn) + 1 по всем строкам текущей модели (для автогенерации номера)
+    int nextIdInColumn(int idColumn) const;
+
+    /// Транзакционное удаление строк из QSqlRelationalTableModel (transaction -> submitAll -> commit/rollback -> select)
+    bool performSqlRelationalDeletion(const QModelIndexList& selectedRows,
+                                      const QString& tableNameForLog,
+                                      bool selectLastAfter = false);
+
     QVariant getDefaultValueForColumn(int column);
 
 protected slots:
