@@ -1,11 +1,13 @@
 #include "BaseEditTableView.h"
 
+#include <QVector>
+
 #include "aqp.h"
 #include "Auth.h"
 #include "Logger.h"
 
-BaseEditTableView::BaseEditTableView(QWidget *parent) :
-    BaseTableView(parent)
+BaseEditTableView::BaseEditTableView(QWidget *parent)
+    : BaseTableView(parent)
 {
     // QShortcut *CtrlC = new QShortcut(this);
     // QShortcut *CtrlV = new QShortcut(this);
@@ -32,25 +34,30 @@ BaseEditTableView::BaseEditTableView(QWidget *parent) :
     // connect(CtrlA, &QShortcut::activated, this, &BaseEditTableView::slotSelectAll);
     // connect(Del, &QShortcut::activated, this, &BaseEditTableView::slotDelete);
     // //connect(CtrlS, &QShortcut::activated, this, &BaseEditTableView::slotSave);
-
-    //ContextMenuPolicy CHANGE!!!
-    connect(this, &BaseEditTableView::customContextMenuRequested, this, &BaseEditTableView::slotCustomMenuRequested);
-
-    disconnect(this->horizontalHeader(), &QHeaderView::customContextMenuRequested, this, &BaseTableView::slotHeaderCustomMenuRequested);
-    connect(this->horizontalHeader(), &QHeaderView::customContextMenuRequested, this, &BaseEditTableView::slotHeaderCustomMenuRequested);
+    this->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(this, &BaseEditTableView::customContextMenuRequested,
+            this, &BaseEditTableView::slotCustomMenuRequested);
 }
 
-BaseEditTableView::~BaseEditTableView()
+BaseEditTableView::~BaseEditTableView() = default;
+
+bool BaseEditTableView::ensureEditable()
 {
-
+    if (!_is_editable) {
+        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
+                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
+                         .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()),
+                     0, 10);
+        return false;
+    }
+    return true;
 }
 
-QVariant BaseEditTableView::getDefaultValueForColumn(int column) {
-    // Можно добавить логику для разных типов данных
+QVariant BaseEditTableView::getDefaultValueForColumn(int column)
+{
     QAbstractItemModel *model = this->model();
     if (!model) return QVariant(0);
 
-    // Пример: проверка типа данных столбца
     QModelIndex sampleIndex = model->index(0, column);
     if (!sampleIndex.isValid()) return QVariant();
 
@@ -74,13 +81,13 @@ QVariant BaseEditTableView::getDefaultValueForColumn(int column) {
     }
 }
 
-void BaseEditTableView::fetch_model() const {
+void BaseEditTableView::fetch_model() const
+{
     if (!model()) return;
 
     int previousRowCount = -1;
     while (this->model()->canFetchMore(QModelIndex())) {
         int currentRowCount = model()->rowCount();
-        // Break if row count doesn't increase (prevents infinite loop)
         if (currentRowCount == previousRowCount) {
             break;
         }
@@ -89,7 +96,10 @@ void BaseEditTableView::fetch_model() const {
     }
 }
 
-bool BaseEditTableView::check_clipboard(const QAbstractItemModel * model, QVector<QStringList> &rows_v) {
+bool BaseEditTableView::check_clipboard(const QAbstractItemModel *model, QVector<QStringList> &rows_v)
+{
+    if (!model) return false;
+
     QString pasted_text = QApplication::clipboard()->text();
     QStringList pasted_text_rows;
     if (pasted_text.contains(ROW_DELIMETER)) {
@@ -97,110 +107,213 @@ bool BaseEditTableView::check_clipboard(const QAbstractItemModel * model, QVecto
     } else if (pasted_text.contains("\n")) {
         pasted_text_rows = pasted_text.split("\n");
     } else {
-        pasted_text_rows << pasted_text; //possibly one row
+        pasted_text_rows << pasted_text;
     }
 
     for (const auto &row : pasted_text_rows) {
-        QStringList cells = row.split(ELEMENTS_DELIMETER);
-        rows_v.push_back(cells);
+        rows_v.push_back(row.split(ELEMENTS_DELIMETER));
     }
-
-    bool check_rows = true;
 
     for (const auto &row : rows_v) {
         if (row.size() != model->columnCount()) {
-            check_rows = false;
-            break;
+            return false;
         }
     }
-
-    return check_rows;
+    return true;
 }
 
 void BaseEditTableView::slotCustomMenuRequested(QPoint pos)
 {
-    //    qCDebug(logDebug()) << "handleContextMenu";
-
     QItemSelectionModel *select = this->selectionModel();
+    if (!select || !this->model())
+        return;
 
-    /* Создаем объект контекстного меню */
-    QMenu * menu = new QMenu(this);
+    QMenu *menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
 
-    //    select->hasSelection(); //check if has selection
-    //    select->selectedRows(); // return selected row(s)
-    //    select->selectedColumns(); // return selected column(s)
-    if (select->hasSelection()) {
-        //if (AuthUserRole_from_text(auth_user.user.get_level().c_str()) != Operator) {
-            /* Создаём действия для контекстного меню */
-            QAction * AddBefore = new QAction("Добавить до", this);
-            QAction * AddAfter = new QAction("Добавить после", this);
-            QAction * Copy = new QAction("Копировать", this);
-            QAction * Cut = new QAction("Вырезать", this);
-            QAction * Paste = new QAction("Вставить (заменить)", this);
-            QAction * InsertBefore = new QAction("Вставить до", this);
-            QAction * InsertAfter = new QAction("Вставить после", this);
-            QAction * Delete = new QAction("Удалить", this);
+    const bool hasSelection = select->hasSelection();
+    const QString entity = entityNameAccusative();
+    const QString suffix = entity.isEmpty() ? QString() : (" " + entity);
 
-            /* Подключаем СЛОТы обработчики для действий контекстного меню */
-            connect(AddBefore, &QAction::triggered, this, &BaseEditTableView::slotAddBefore);
-            connect(AddAfter, &QAction::triggered, this, &BaseEditTableView::slotAddAfter);
-            connect(Copy, &QAction::triggered, this, &BaseEditTableView::slotCopy);
-            connect(Cut, &QAction::triggered, this, &BaseEditTableView::slotCut);
-            connect(Paste, &QAction::triggered, this, &BaseEditTableView::slotPaste);
-            connect(InsertBefore, &QAction::triggered, this, &BaseEditTableView::slotInsertBefore);
-            connect(InsertAfter, &QAction::triggered, this, &BaseEditTableView::slotInsertAfter);
-            connect(Delete, &QAction::triggered, this, &BaseEditTableView::slotDelete);
+    // 1. Кастомные пункты наследника
+    this->addCustomContextMenuActions(menu, hasSelection);
 
-            /* Устанавливаем действия в меню */
-            menu->addAction(AddBefore);
-            menu->addAction(AddAfter);
-            menu->addAction(Copy);
-            menu->addAction(Cut);
+    // 2. Стандартные пункты редактирования
+    if (showEditActionsInContextMenu()) {
+        if (hasSelection) {
+            QAction *addBefore    = new QAction(tr("Добавить%1 до").arg(suffix), menu);
+            QAction *addAfter     = new QAction(tr("Добавить%1 после").arg(suffix), menu);
+            QAction *copyAct      = new QAction(tr("Копировать"), menu);
+            QAction *cutAct       = new QAction(tr("Вырезать"), menu);
+            QAction *pasteAct     = new QAction(tr("Вставить (заменить)"), menu);
+            QAction *insertBefore = new QAction(tr("Вставить до"), menu);
+            QAction *insertAfter  = new QAction(tr("Вставить после"), menu);
+            QAction *deleteAct    = new QAction(tr("Удалить"), menu);
+
+            connect(addBefore,    &QAction::triggered, this, &BaseEditTableView::slotAddBefore);
+            connect(addAfter,     &QAction::triggered, this, &BaseEditTableView::slotAddAfter);
+            connect(copyAct,      &QAction::triggered, this, &BaseEditTableView::slotCopy);
+            connect(cutAct,       &QAction::triggered, this, &BaseEditTableView::slotCut);
+            connect(pasteAct,     &QAction::triggered, this, &BaseEditTableView::slotPaste);
+            connect(insertBefore, &QAction::triggered, this, &BaseEditTableView::slotInsertBefore);
+            connect(insertAfter,  &QAction::triggered, this, &BaseEditTableView::slotInsertAfter);
+            connect(deleteAct,    &QAction::triggered, this, &BaseEditTableView::slotDelete);
+
+            menu->addAction(addBefore);
+            menu->addAction(addAfter);
+            menu->addAction(copyAct);
+            menu->addAction(cutAct);
+
             QVector<QStringList> rows_v;
-            bool check_rows = check_clipboard(this->model(), rows_v);
-            if (check_rows) {
-                menu->addAction(Paste);
-                menu->addAction(InsertBefore);
-                menu->addAction(InsertAfter);
+            if (check_clipboard(this->model(), rows_v)) {
+                menu->addAction(pasteAct);
+                menu->addAction(insertBefore);
+                menu->addAction(insertAfter);
             }
-            menu->addAction(Delete);
-        //}
-    } else {
-        //if (AuthUserRole_from_text(auth_user.user.get_level().c_str()) != Operator) {
-            QAction * Add = new QAction("Добавить", this);
-            connect(Add, &QAction::triggered, this, &BaseEditTableView::slotAddAfter);
-            menu->addAction(Add);
-        //}
+            menu->addAction(deleteAct);
+        } else {
+            QAction *addAct = new QAction(tr("Добавить%1").arg(suffix), menu);
+            connect(addAct, &QAction::triggered, this, &BaseEditTableView::slotAddAfter);
+            menu->addAction(addAct);
+        }
+    } else if (hasSelection) {
+        QAction *copyAct = new QAction(tr("Копировать"), menu);
+        connect(copyAct, &QAction::triggered, this, &BaseEditTableView::slotCopy);
+        menu->addAction(copyAct);
     }
 
-    // if (this->model()->rowCount() > 0) {
-    //     this->add_print_export_actions(menu);
-    // }
+    // 3. Печать и экспорт
+    if (showExportInContextMenu() && this->model()->rowCount() > 0) {
+        if (!menu->isEmpty()) {
+            menu->addSeparator();
+        }
+        this->add_print_export_actions(menu);
+    }
 
-    /* Вызываем контекстное меню */
-    if (!menu->actions().empty()) {
-        menu->popup(this->mapToGlobal(pos));
+    if (!menu->isEmpty()) {
+        menu->popup(this->viewport()->mapToGlobal(pos));
+    } else {
+        menu->deleteLater();
     }
 }
 
-void BaseEditTableView::slotAddBefore() {
-    //qCDebug(logDebug()) << "slotAddBefore fires";
-    if (!_is_editable) {
-        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
-                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
-                     .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()), 0, 10);
-        return;
+void BaseEditTableView::get_table_data(QVector<QVector<QString>>& table_data,
+                                       const QSet<int>& excludedColumns,
+                                       int enableColumn) const
+{
+    if (!this->model()) return;
+    this->fetch_model();
+
+    const int rows = this->model()->rowCount();
+    const int cols = this->model()->columnCount();
+
+    QVector<QString> header_v;
+    for (int col = 0; col < cols; ++col) {
+        if (!excludedColumns.contains(col)) {
+            QString text = this->model()->headerData(col, Qt::Horizontal).toString();
+            text.replace("\n", " ");
+            header_v.push_back(text);
+        }
     }
+    table_data.push_back(header_v);
+
+    for (int row = 0; row < rows; ++row) {
+        if (enableColumn >= 0 && !this->model()->data(this->model()->index(row, enableColumn)).toBool()) {
+            continue;
+        }
+        QVector<QString> row_v;
+        for (int col = 0; col < cols; ++col) {
+            if (!excludedColumns.contains(col)) {
+                row_v.push_back(this->model()->data(this->model()->index(row, col)).toString());
+            }
+        }
+        table_data.push_back(row_v);
+    }
+}
+
+void BaseEditTableView::get_column_vectors(int xCol, int yCol,
+                                           std::vector<double>& x_v,
+                                           std::vector<double>& y_v,
+                                           int enableColumn) const
+{
+    if (!this->model()) return;
+    this->fetch_model();
+
+    const int rows = this->model()->rowCount();
+    for (int row = 0; row < rows; ++row) {
+        if (enableColumn >= 0 && !this->model()->data(this->model()->index(row, enableColumn)).toBool()) {
+            continue;
+        }
+        x_v.push_back(this->model()->data(this->model()->index(row, xCol)).toDouble());
+        y_v.push_back(this->model()->data(this->model()->index(row, yCol)).toDouble());
+    }
+}
+
+void BaseEditTableView::slotAdd(int row)
+{
+    this->onRowAdded(row);
+    this->scrollToBottom();
+    this->setFocus();
+    this->view_repaint(row, -1);
+}
+
+void BaseEditTableView::slotDelete()
+{
+    if (!ensureEditable())
+        return;
 
     QItemSelectionModel *select = this->selectionModel();
-    if (select->hasSelection()) {
+    if (!select || !select->hasSelection())
+        return;
 
+    QModelIndexList indexes = select->selectedRows();
+    if (indexes.isEmpty())
+        return;
+
+    QStringList itemsText;
+    for (const auto &idx : indexes) {
+        itemsText.push_back(rowDeletionDisplayText(idx.row()));
+    }
+
+    const auto forms = entityNameDeletionForms();
+    const QString entityForm = (itemsText.size() == 1) ? forms.first : forms.second;
+
+    if (this->_confrim_deletion) {
+        if (!AQP::okToDelete(this, tr("Удаление"),
+                             QString(tr("Удалить %1 %2?")).arg(entityForm, itemsText.join(", ")))) {
+            return;
+        }
+    }
+
+    if (performRowDeletion(indexes)) {
+        this->view_repaint();
+    }
+}
+
+bool BaseEditTableView::performRowDeletion(const QModelIndexList& selectedRows)
+{
+    for (auto it = selectedRows.rbegin(); it != selectedRows.rend(); ++it) {
+        if (!this->model()->removeRow(it->row(), it->parent())) {
+            return false;
+        }
+    }
+    emit save();
+    return true;
+}
+
+void BaseEditTableView::slotAddBefore()
+{
+    if (!ensureEditable())
+        return;
+
+    QItemSelectionModel *select = this->selectionModel();
+    if (select && select->hasSelection()) {
         QModelIndex index = select->currentIndex();
         if (!index.isValid())
             return;
 
         QModelIndexList indexes = select->selectedRows();
-        QAbstractItemModel * model = const_cast<QAbstractItemModel*>(indexes.first().model());
+        QAbstractItemModel *model = const_cast<QAbstractItemModel*>(indexes.first().model());
 
         int row = indexes.first().row();
         model->insertRows(row, 1);
@@ -212,32 +325,28 @@ void BaseEditTableView::slotAddBefore() {
     this->view_repaint();
 }
 
-void BaseEditTableView::slotAddAfter() {
-    //qCDebug(logDebug()) << "slotAddAfter fires";
-    if (!_is_editable) {
-        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
-                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
-                         .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()), 0, 10);
+void BaseEditTableView::slotAddAfter()
+{
+    if (!ensureEditable())
         return;
-    }
 
     bool clear_selection = false;
     QItemSelectionModel *select = this->selectionModel();
 
     this->fetch_model();
 
-    if (!select->hasSelection()) {    
+    if (!select->hasSelection()) {
         this->selectRow(this->model()->rowCount() - 1);
         clear_selection = true;
     }
-    if (select->hasSelection()) {
 
+    if (select->hasSelection()) {
         QModelIndex index = select->currentIndex();
         if (!index.isValid())
             return;
 
         QModelIndexList indexes = select->selectedRows();
-        int row = indexes.first().row() + 1; //////////// +1 ////////////
+        int row = indexes.first().row() + 1;
         this->model()->insertRows(row, 1);
 
         this->initializeNewRow(row);
@@ -249,6 +358,7 @@ void BaseEditTableView::slotAddAfter() {
         this->initializeNewRow(row);
         this->slotAdd(row);
     }
+
     if (clear_selection) {
         this->selectionModel()->clear();
     }
@@ -256,34 +366,21 @@ void BaseEditTableView::slotAddAfter() {
     this->view_repaint();
 }
 
-void BaseEditTableView::slotCopy() {
-    //qCDebug(logDebug()) << "slotCopy fires";
-
+void BaseEditTableView::slotCopy()
+{
     QItemSelectionModel *select = this->selectionModel();
-    if (select->hasSelection()) {
-        //qCDebug(logDebug()) << select->selectedRows();
-
-        //        qCDebug(logDebug()) << select->selectedColumns().size() << this->model()->columnCount();
-        //        if (select->selectedColumns().size() == this->model()->columnCount()) {
+    if (select && select->hasSelection()) {
         copy_to_clipboard(select);
-        //        }
     }
-
-    //qCDebug(logDebug()) << QApplication::clipboard()->text();
-    //emit Copy();
 }
 
-void BaseEditTableView::slotCut() {
-    //qCDebug(logDebug()) << "slotCut fires";
-    if (!_is_editable) {
-        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
-                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
-                         .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()), 0, 10);
+void BaseEditTableView::slotCut()
+{
+    if (!ensureEditable())
         return;
-    }
 
     QItemSelectionModel *select = this->selectionModel();
-    if (select->hasSelection()) {
+    if (select && select->hasSelection()) {
         this->slotCopy();
         this->_confrim_deletion = false;
         this->slotDelete();
@@ -293,107 +390,66 @@ void BaseEditTableView::slotCut() {
     this->view_repaint();
 }
 
-void BaseEditTableView::slotPaste() {
-    //qCDebug(logDebug()) << "slotPaste fires";
-    if (!_is_editable) {
-        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
-                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
-                         .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()), 0, 10);
+void BaseEditTableView::slotPaste()
+{
+    if (!ensureEditable())
         return;
-    }
 
     this->fetch_model();
 
     QItemSelectionModel *select = this->selectionModel();
-    if (select->hasSelection()) {
-        //qCDebug(logDebug()) << select->selectedRows();
+    QVector<QStringList> rows_v;
+    if (!check_clipboard(this->model(), rows_v))
+        return;
 
+    int row = this->model()->rowCount();
+    if (select && select->hasSelection()) {
         QModelIndex index = select->currentIndex();
         if (!index.isValid())
             return;
-
-        QModelIndexList indexes = select->selectedRows();
-        QVector<QStringList> rows_v;
-        bool check_rows = check_clipboard(this->model(), rows_v);
-
-        if (check_rows) {
-            int row = indexes.first().row();
-            if ((row + rows_v.size()) <= this->model()->rowCount()) {
-                ;
-            } else {
-                qCDebug(logDebug) << row + rows_v.size() - this->model()->rowCount();
-                this->model()->insertRows(this->model()->rowCount(), row + rows_v.size() - this->model()->rowCount());
-                // volatile int rows_to_delete = this->model()->rowCount() - row;
-                // this->model()->removeRows(row, this->model()->rowCount() - row);
-                // qCDebug(logDebug) << row << rows_to_delete << this->model()->rowCount();
-                // this->model()->insertRows(this->model()->rowCount(), row + rows_v.size() - this->model()->rowCount());
-            }
-
-            this->slotInsert(row, rows_v);
-        }
-    } else {
-        QVector<QStringList> rows_v;
-        bool check_rows = check_clipboard(this->model(), rows_v);
-
-        if (check_rows) {
-            int row = this->model()->rowCount();
-            if ((row + rows_v.size()) <= this->model()->rowCount()) {
-                ;
-            } else {
-                this->model()->insertRows(this->model()->rowCount(), row + rows_v.size() - this->model()->rowCount());
-            }
-
-            this->slotInsert(row, rows_v);
-        }
+        row = select->selectedRows().first().row();
     }
+    const int extraRows = (row + rows_v.size()) - this->model()->rowCount();
+    if (extraRows > 0) {
+        this->model()->insertRows(this->model()->rowCount(), extraRows);
+    }
+    this->slotInsert(row, rows_v);
+    this->onRowsInsertedByUser();
     this->view_repaint();
 }
 
-bool BaseEditTableView::isIdColumn(int column) const {
+bool BaseEditTableView::isIdColumn(int column) const
+{
     QAbstractItemModel *model = this->model();
     if (!model) return false;
-
     QString header = model->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString();
     return header.contains("id", Qt::CaseInsensitive) ||
-           header.contains("Id", Qt::CaseInsensitive) ||
-           header.contains("ID", Qt::CaseInsensitive) ||
            _auto_increment_columns.contains(column);
 }
 
-void BaseEditTableView::initializeNewRow(int row) {
+void BaseEditTableView::initializeNewRow(int row)
+{
     QAbstractItemModel *model = this->model();
     if (!model) return;
-
     int columns = model->columnCount();
     for (int col = 0; col < columns; ++col) {
         if (isIdColumn(col)) {
             continue;
         }
-
         QString header = model->headerData(col, Qt::Horizontal, Qt::DisplayRole).toString();
-
-        if (header.contains("Дата", Qt::CaseInsensitive)) {
-            QModelIndex index = model->index(row, col);
-            QVariant defaultValue = QDate::currentDate();
-            model->setData(index, defaultValue);
-
-            continue;
-        }
-
         QModelIndex index = model->index(row, col);
-        QVariant defaultValue = this->getDefaultValueForColumn(col);
-        model->setData(index, defaultValue);
+        if (header.contains("Дата", Qt::CaseInsensitive)) {
+            model->setData(index, QDate::currentDate());
+        } else {
+            model->setData(index, this->getDefaultValueForColumn(col));
+        }
     }
 }
 
-void BaseEditTableView::slotInsert(int row, const QVector<QStringList> &rows_v) {
-    if (!_is_editable) {
-        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
-                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
-                         .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()), 0, 10);
+void BaseEditTableView::slotInsert(int row, const QVector<QStringList> &rows_v)
+{
+    if (!ensureEditable())
         return;
-    }
-
     for (const auto &_row : rows_v) {
         int col = 0;
         for (const auto &cell : _row) {
@@ -407,113 +463,54 @@ void BaseEditTableView::slotInsert(int row, const QVector<QStringList> &rows_v) 
     this->view_repaint();
 }
 
-void BaseEditTableView::slotInsertBefore() {
-    //qCDebug(logDebug()) << "slotInsertBefore fires";
-    if (!_is_editable) {
-        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
-                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
-                         .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()), 0, 10);
+void BaseEditTableView::slotInsertBefore()
+{
+    if (!ensureEditable())
         return;
-    }
-
     QItemSelectionModel *select = this->selectionModel();
-    if (select->hasSelection()) {
-        //qCDebug(logDebug()) << select->selectedRows();
-
+    if (select && select->hasSelection()) {
         QModelIndex index = select->currentIndex();
         if (!index.isValid())
             return;
-
-        QModelIndexList indexes = select->selectedRows();
         QVector<QStringList> rows_v;
-        bool check_rows = check_clipboard(this->model(), rows_v);
-
-        if (check_rows) {
-            int row = indexes.first().row();
+        if (check_clipboard(this->model(), rows_v)) {
+            int row = select->selectedRows().first().row();
             this->model()->insertRows(row, rows_v.size());
-
             this->slotInsert(row, rows_v);
+            this->onRowsInsertedByUser();
         }
     }
     this->view_repaint();
 }
 
-void BaseEditTableView::slotInsertAfter() {
-    //qCDebug(logDebug()) << "slotInsertBefore fires";
-    if (!_is_editable) {
-        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
-                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
-                         .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()), 0, 10);
+void BaseEditTableView::slotInsertAfter()
+{
+    if (!ensureEditable())
         return;
-    }
-
     QItemSelectionModel *select = this->selectionModel();
-    if (select->hasSelection()) {
-        //qCDebug(logDebug()) << select->selectedRows();
-
+    if (select && select->hasSelection()) {
         QModelIndex index = select->currentIndex();
         if (!index.isValid())
             return;
-
-        QModelIndexList indexes = select->selectedRows();
         QVector<QStringList> rows_v;
-        bool check_rows = check_clipboard(this->model(), rows_v);
-
-        if (check_rows) {
-            int row = indexes.first().row() + 1; ////////////// +1 ///////////////
+        if (check_clipboard(this->model(), rows_v)) {
+            int row = select->selectedRows().first().row() + 1;
             this->model()->insertRows(row, rows_v.size());
             this->slotInsert(row, rows_v);
+            this->onRowsInsertedByUser();
         }
     }
     this->view_repaint();
 }
 
-void BaseEditTableView::slotSelectAll() {
+void BaseEditTableView::slotSelectAll()
+{
     this->selectAll();
 }
 
-void BaseEditTableView::slotSave() {
-    if (!_is_editable) {
-        AQP::warning(this, tr("Внимание"), tr("Редактирование недоступно."),
-                     QString(tr("Пользователь %1 имеет уровень доступа %2"))
-                         .arg(auth_user.user.name).arg(auth_user.user.get_level().c_str()), 0, 10);
+void BaseEditTableView::slotSave()
+{
+    if (!ensureEditable())
         return;
-    }
-
     emit this->save();
 }
-
-//void CustomTableView::CopySlot()
-//{
-//    //this->setValue(value);
-//}
-
-void BaseEditTableView::contextMenuEvent(QContextMenuEvent *event){
-    //qDebug() << "contextMenuEvent override";
-
-    QTimer::singleShot(100, this, &BaseEditTableView::onTimerTimeout);
-
-    QTableView::contextMenuEvent(event);
-}
-
-void BaseEditTableView::onTimerTimeout()
-{
-    qDebug() << "onTimerTimeout fires";
-    QMenu * menu = this->findChild<QMenu*>("qt_edit_menu");
-
-    if (menu) {
-        qDebug() << "menu found";
-        QAction * first_action = menu->actions().at(0);
-
-        /* Создаём действия для контекстного меню */
-        QAction * ActionCopy = new QAction("Копировать", this);
-
-        /* Подключаем СЛОТы обработчики для действий контекстного меню */
-        connect(ActionCopy, &QAction::triggered, this, &BaseEditTableView::slotCopy);
-
-        menu->insertAction(first_action, ActionCopy);
-        menu->insertSeparator(first_action);
-    }
-}
-
-

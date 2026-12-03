@@ -64,13 +64,15 @@ HEADERS += \
     TestAuth.h \
     TestJournal.h \
     TestModbusIntegration.h \
-    TestSmtpClient.h
+    TestSmtpClient.h \
+    TestTableViews.h
 
 SOURCES += \
     TestAuth.cpp \
     TestJournal.cpp \
     TestModbusIntegration.cpp \
     TestSmtpClient.cpp \
+    TestTableViews.cpp \
     main.cpp \
 
 RESOURCES += \

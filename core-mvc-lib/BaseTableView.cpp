@@ -9,6 +9,7 @@
 #  include <QPrinter>
 #  include <QPrinterInfo>
 #endif
+#include <QBuffer>
 #include <QFileDialog>
 #include <QPdfWriter>
 #include <QSettings>
@@ -68,8 +69,15 @@ void get_csv_row_stream(QStringList sl, BaseTableView* tw, QTextStream &stream) 
 BaseTableView::BaseTableView(QWidget *parent) :
     QTableView(parent)
 {
+    m_saveSettingsTimer = new QTimer(this);
+    m_saveSettingsTimer->setSingleShot(true);
+    m_saveSettingsTimer->setInterval(500); // сохраняем через 500 мс после последнего изменения
+    connect(m_saveSettingsTimer, &QTimer::timeout, this, &BaseTableView::save_settings);
+
     //ContextMenuPolicy CHANGE!!!
     connect(this->horizontalHeader(), &QHeaderView::customContextMenuRequested, this, &BaseTableView::slotHeaderCustomMenuRequested);
+
+    connectHeaderSaveSignals();
 }
 
 BaseTableView::~BaseTableView()
@@ -82,110 +90,155 @@ void BaseTableView::setModel(QAbstractItemModel *model) {
     this->view_repaint();
 }
 
-void BaseTableView::closeEvent(QCloseEvent *event) {
-    // qCDebug(logDebug()) << "closeEvent" << this->objectName();
-    // QSettings settings(cfg.ORGANIZATION_NAME, cfg.APPLICATION_NAME);
-    // for (int i = 0; i < this->model()->columnCount(); ++i) {
-    //     if (this->objectName().contains("sensor_values")) {
-    //         qCDebug(logDebug) << i << this->objectName() + "/" + this->model()->headerData(i, Qt::Horizontal, Qt::DisplayRole).toString() << this->isColumnHidden(i);
-    //     }
-    //     settings.setValue(this->objectName() + "/" + this->model()->headerData(i, Qt::Horizontal, Qt::DisplayRole).toString(), QVariant(this->isColumnHidden(i)));
-    //     QApplication::processEvents();
-    // }
-
-    //QSettings settings(cfg.ORGANIZATION_NAME, cfg.APPLICATION_NAME);
-    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
-
-    // {
-    //     //очистка настроек
-    //     settings.beginGroup(this->objectName());
-    //     settings.remove(""); // Удаляет всю группу
-    //     settings.endGroup();
-    // }
-
-    QByteArray state = horizontalHeader()->saveState();
-
-    if (!state.isEmpty()) {
-        QString key = QString("%1/header_state").arg(objectName());
-        settings.setValue(key, state);
-        //settings.setValue(key + "/timestamp", QDateTime::currentDateTime().toString());
-        settings.sync(); // Принудительная запись
-
-        //qCDebug(logDebug()) << "Saved state for" << objectName() << "size:" << state.size();
+QVariant BaseTableView::selectedRowValue(int column, int role) const {
+    QItemSelectionModel *select = this->selectionModel();
+    if (select && select->hasSelection() && this->model()) {
+        QModelIndex index = select->currentIndex();
+        if (index.isValid()) {
+            return this->model()->data(this->model()->index(index.row(), column), role);
+        }
     }
+    return QVariant();
+}
 
+void BaseTableView::closeEvent(QCloseEvent *event)
+{
+    if (m_saveSettingsTimer && m_saveSettingsTimer->isActive()) {
+        m_saveSettingsTimer->stop();
+    }
+    save_settings();
     QTableView::closeEvent(event);
 }
 
-void BaseTableView::restore_settings() {
-    // qCDebug(logDebug()) << "restore_settings" << this->objectName() << this->model()->columnCount();
-    // QSettings settings(cfg.ORGANIZATION_NAME, cfg.APPLICATION_NAME);
-    // if (this->model()) {
-    //     for (int i = 0; i < this->model()->columnCount(); ++i) {
-    //         bool hidden = settings.value(this->objectName() + "/" + this->model()->headerData(i, Qt::Horizontal, Qt::DisplayRole).toString(), true).toBool();
-    //         this->setColumnHidden(i, hidden);
-    //         qCDebug(logDebug) << i << this->objectName() + "/" + this->model()->headerData(i, Qt::Horizontal, Qt::DisplayRole).toString() << this->isColumnHidden(i);
-    //     }
-    // }
+void BaseTableView::connectHeaderSaveSignals()
+{
+    QHeaderView* header = horizontalHeader();
+    if (!header) return;
 
-    //QSettings settings(cfg.ORGANIZATION_NAME, cfg.APPLICATION_NAME);
-    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
+    header->setContextMenuPolicy(Qt::CustomContextMenu);
 
-    QString key = QString("%1/header_state").arg(objectName());
-    QByteArray state = settings.value(key).toByteArray();
+    // Автоматически переподключаем контекстное меню заголовка (даже после setHorizontalHeader(FilterHeader))
+    disconnect(header, &QHeaderView::customContextMenuRequested,
+               this, &BaseTableView::slotHeaderCustomMenuRequested);
+    connect(header, &QHeaderView::customContextMenuRequested,
+            this, &BaseTableView::slotHeaderCustomMenuRequested);
 
-    if (!state.isEmpty()) {
-        // Проверяем, что состояние совместимо с текущей моделью
-        if (horizontalHeader()->restoreState(state)) {
-            //qCDebug(logDebug) << settings.value(key + "/timestamp").toString();
-            //qCDebug(logDebug()) << "Restored header state for" << objectName() << "size:" << state.size();
-        } else {
-            //qCDebug(logDebug()) << "Failed to restore header state for" << objectName();
-        }
-    } else {
-        //qCDebug(logDebug()) << "No saved header state for" << objectName();
+    if (m_saveSettingsTimer) {
+        disconnect(header, nullptr, m_saveSettingsTimer, nullptr);
+        connect(header, &QHeaderView::sectionResized,
+                m_saveSettingsTimer, QOverload<>::of(&QTimer::start));
+        connect(header, &QHeaderView::sectionMoved,
+                m_saveSettingsTimer, QOverload<>::of(&QTimer::start));
     }
 }
-void BaseTableView::slotHeaderCustomMenuRequested(QPoint pos) {
-    //qCDebug(logDebug()) << "logicalIndexAt" << this->horizontalHeader()->logicalIndexAt(pos);
 
-    QMenu * menu = new QMenu(this);
+void BaseTableView::saveExportData(const QByteArray& data, const QString& suffix)
+{
+    if (data.isEmpty())
+        return;
+
+#ifdef Q_OS_WASM
+    const QString baseName = this->objectName().isEmpty() ? QStringLiteral("export") : this->objectName();
+    const QString defaultFileName = QStringLiteral("%1_%2.%3")
+                                        .arg(baseName, QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss")), suffix);
+    QFileDialog::saveFileContent(data, defaultFileName);
+#else
+    const QString filename = this->file_dialog(suffix);
+    if (!filename.isEmpty()) {
+        QFile file(filename);
+        if (file.open(QFile::WriteOnly)) {
+            file.write(data);
+            file.close();
+        }
+    }
+#endif
+}
+
+void BaseTableView::save_settings()
+{
+    if (objectName().isEmpty() || !horizontalHeader())
+        return;
+
+    const QByteArray state = horizontalHeader()->saveState();
+    if (state.isEmpty())
+        return;
+
+#ifdef Q_OS_WASM
+    QSettings settings(QSettings::NativeFormat, QSettings::UserScope,
+                       __ORGANIZATION_NAME, qApp->applicationName());
+#else
+    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
+#endif
+
+    const QString key = QString("%1/header_state").arg(objectName());
+    settings.setValue(key, state);
+    settings.sync();
+}
+
+void BaseTableView::restore_settings()
+{
+    connectHeaderSaveSignals();
+
+    if (objectName().isEmpty() || !horizontalHeader())
+        return;
+
+#ifdef Q_OS_WASM
+    QSettings settings(QSettings::NativeFormat, QSettings::UserScope,
+                       __ORGANIZATION_NAME, qApp->applicationName());
+#else
+    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
+#endif
+
+    const QString key = QString("%1/header_state").arg(objectName());
+    const QByteArray state = settings.value(key).toByteArray();
+
+    if (!state.isEmpty()) {
+        // Временно блокируем таймер, чтобы восстановление не триггерило лишнюю запись
+        QSignalBlocker blocker(horizontalHeader());
+        horizontalHeader()->restoreState(state);
+    }
+}
+
+void BaseTableView::slotHeaderCustomMenuRequested(QPoint pos)
+{
+    if (!this->model()) return;
+
+    QMenu *menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
 
     int index = this->horizontalHeader()->logicalIndexAt(pos);
     if (index != -1) {
-        QString name;
-        QString title = "Скрыть столбец";
+        // 1. Специфичные пункты наследника (если есть)
+        this->addCustomHeaderActions(menu, index);
+
+        // 2. Стандартное "Скрыть столбец"
         if (index < this->model()->columnCount()) {
-            name = this->model()->headerData(index, Qt::Horizontal, Qt::DisplayRole).toString();
+            QString name = this->model()->headerData(index, Qt::Horizontal, Qt::DisplayRole).toString();
             name.replace("\n", " ");
-            title += " \"" + name + "\"";
+            QAction *hideAct = new QAction(tr("Скрыть столбец \"") + name + "\"", menu);
+            hideAct->setData(index);
+            menu->addAction(hideAct);
+            connect(hideAct, &QAction::triggered, this, &BaseTableView::hide_column);
         }
-
-        QAction * Hide = new QAction(title, this);
-        menu->addAction(Hide);
-        Hide->setData(index);
-        connect(Hide, &QAction::triggered, this, &BaseTableView::hide_column);
     }
 
-    QVector<int> hidden_index_v;
-    QVector<QString> hidden_name_sl;
+    // 3. Стандартное "Показать столбец" с проверкой canShowColumn(i)
     for (int i = 0; i < this->model()->columnCount(); ++i) {
-        if (this->isColumnHidden(i)) {
-            hidden_index_v.push_back(i);
-            hidden_name_sl.push_back(this->model()->headerData(i, Qt::Horizontal, Qt::DisplayRole).toString());
+        if (this->isColumnHidden(i) && this->canShowColumn(i)) {
+            QString name = this->model()->headerData(i, Qt::Horizontal, Qt::DisplayRole).toString();
+            name.replace("\n", " ");
+            QAction *showAct = new QAction(tr("Показать столбец \"") + name + "\"", menu);
+            showAct->setData(i);
+            menu->addAction(showAct);
+            connect(showAct, &QAction::triggered, this, &BaseTableView::show_column);
         }
     }
 
-    for (auto&[index, name] : qzip(hidden_index_v, hidden_name_sl)) {
-        name.replace("\n", " ");
-        QAction * Show = new QAction("Показать столбец \"" + name + "\"", this);
-        Show->setData(index);
-        menu->addAction(Show);
-        connect(Show, &QAction::triggered, this, &BaseTableView::show_column);
+    if (!menu->isEmpty()) {
+        menu->popup(this->horizontalHeader()->mapToGlobal(pos));
+    } else {
+        menu->deleteLater();
     }
-
-    /* Вызываем контекстное меню */
-    menu->popup(this->mapToGlobal(pos));
 }
 
 void BaseTableView::copy_to_clipboard(QItemSelectionModel *select) {
@@ -330,6 +383,10 @@ void BaseTableView::hide_column() {
     if (index < this->model()->columnCount()) {
         this->setColumnHidden(index, true);
     }
+
+    if (m_saveSettingsTimer) {
+        m_saveSettingsTimer->start();
+    }
 }
 
 void BaseTableView::show_column() {
@@ -338,6 +395,10 @@ void BaseTableView::show_column() {
 
     if (index < this->model()->columnCount()) {
         this->setColumnHidden(index, false);
+    }
+
+    if (m_saveSettingsTimer) {
+        m_saveSettingsTimer->start();
     }
 }
 
@@ -379,22 +440,6 @@ void BaseTableView::get_html_table(TableType table_type, QString table_title, QS
     stream << QString("<h4>%1</h4>").arg(table_subtitle);
     stream << "<table border=1 cellspacing=0 cellpadding=2>"; // style='white-space:nowrap'
 
-    // headers
-    // switch (table_type) {
-    //     case TableType_MainTable:
-    //         // column_html = this->get_test_column_html();
-    //         // column_class_html = this->get_test_column_class_html();
-    //     break;
-    //     case TableType_Measurements:
-
-    //         // column_html = TestResultColumnRus_html;
-    //         // column_class_html = TestResultColumnRus_class_html;
-    //     break;
-    //     default:
-
-    //     break;
-    // }
-
     for (int col = 0; col < this->model()->columnCount(); ++col) {
         auto header_text = this->model()->headerData(col, Qt::Horizontal).toString();
         header_text.replace("\n", " ");
@@ -423,48 +468,24 @@ void BaseTableView::get_html_table(TableType table_type, QString table_title, QS
     }
 
     if (row == -1) {
-        // switch (this->get_table_type()) {
-        //     case TableType_MainTable:
-        //         // data table selected
-        //         stream << "<tr>";
-        //         for (const auto &index : this->selectedIndexes()) {
-        //             if (!this->isColumnHidden(index.column())) {
-        //                 QString data = model->data(model->index(index.row(), index.column())).toString().simplified();
-        //                 data.replace("<", "&lt;").replace(">", "&gt;");
-        //                 //data.replace(", ", ",<br>");
-        //                 //data.replace(" = ", "&nbsp;=&nbsp;");
-        //                 //                if (column > 1) {
-        //                 //                   data.replace(", ", ",<br>");
-        //                 //                   data.replace(" ", "&nbsp;");
-        //                 //                }
-        //                 //out << QString("<td bkcolor=0>%1</td>").arg((!data.isEmpty()) ? data : QString("&nbsp;"));
-        //                 stream << QString("<td>%1</td>").arg(data);
-        //             }
-        //         }
-        //         stream << "</tr>";
-        //     break;
-        //     default:
-                // data table
-                for (int row = 0; row < rowCount; row++) {
-                    stream << "<tr>";
-                    for (int column = 0; column < columnCount; column++) {
-                        if (!this->isColumnHidden(column)) {
-                            QString data = model->data(model->index(row, column)).toString().simplified();
-                            data.replace("<", "&lt;").replace(">", "&gt;");
-                            //data.replace(", ", ",<br>");
-                            //data.replace(" = ", "&nbsp;=&nbsp;");
-                            //                if (column > 1) {
-                            //                   data.replace(", ", ",<br>");
-                            //                   data.replace(" ", "&nbsp;");
-                            //                }
-                            //out << QString("<td bkcolor=0>%1</td>").arg((!data.isEmpty()) ? data : QString("&nbsp;"));
-                            stream << QString("<td>%1</td>").arg(data);
-                        }
-                    }
-                    stream << "</tr>";
+        for (int row = 0; row < rowCount; row++) {
+            stream << "<tr>";
+            for (int column = 0; column < columnCount; column++) {
+                if (!this->isColumnHidden(column)) {
+                    QString data = model->data(model->index(row, column)).toString().simplified();
+                    data.replace("<", "&lt;").replace(">", "&gt;");
+                    //data.replace(", ", ",<br>");
+                    //data.replace(" = ", "&nbsp;=&nbsp;");
+                    //                if (column > 1) {
+                    //                   data.replace(", ", ",<br>");
+                    //                   data.replace(" ", "&nbsp;");
+                    //                }
+                    //out << QString("<td bkcolor=0>%1</td>").arg((!data.isEmpty()) ? data : QString("&nbsp;"));
+                    stream << QString("<td>%1</td>").arg(data);
                 }
-        //     break;
-        // }
+            }
+            stream << "</tr>";
+        }
     } else {
         if (rowCount > row) {
             stream << "<tr>";
@@ -505,73 +526,37 @@ void BaseTableView::get_html(QTextStream &stream) {
     this->get_html_table(this->get_table_type(), this->_table_title, this->_table_subtitle, stream, header, row);
 }
 
-void BaseTableView::get_html_stream(QTextStream &stream) {
+void BaseTableView::get_html_stream(QTextStream &stream)
+{
     bool points_export = false;
     this->export_options_dialog(points_export);
 
-    switch (this->get_table_type()) {
-        case TableType_MainTable:
-        case TableType_CalibrationRanges:
-            if (points_export) { //complex
-                this->get_html(stream);
-                if (points_export) {
-                    this->get_points_html(stream, 0);
-                }
-            } else { //simple
-                this->get_html(stream);
-            }
-        break;
-        case TableType_Measurements:
-        case TableType_Calibration:
-            //always simple export
-            this->get_html(stream);
-        break;
-        default:
+    this->get_html(stream);
 
-        break;
+    const TableType type = this->get_table_type();
+    if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && points_export) {
+        this->get_points_html(stream, 0);
     }
 }
 
-void BaseTableView::get_csv_stream(QTextStream &stream) {
+void BaseTableView::get_csv_stream(QTextStream &stream)
+{
     bool points_export = false;
     this->export_options_dialog(points_export);
 
     int row = -1;
-    switch (this->get_table_type()) {
-        case TableType_MainTable:
-        case TableType_CalibrationRanges:
-            if (!this->selectedIndexes().empty()) {
-                row = this->selectedIndexes().front().row();
-            }
-        break;
-        default:
-
-        break;
+    const TableType type = this->get_table_type();
+    if (type == TableType_MainTable || type == TableType_CalibrationRanges) {
+        if (!this->selectedIndexes().empty()) {
+            row = this->selectedIndexes().front().row();
+        }
     }
 
-    switch (this->get_table_type()) {
-        case TableType_MainTable:
-        case TableType_CalibrationRanges:
-            if (points_export) { //complex
-                stream << this->get_header();
-                stream << this->get_text(row);
-                if (points_export) {
-                    this->get_points_csv(stream, 0);
-                }
-            } else { //simple
-                stream << this->get_header();
-                stream << this->get_text(row);
-            }
-        break;
-        case TableType_Measurements:
-        case TableType_Calibration:
-            //always simple export
-            stream << this->get_header();
-            stream << this->get_text(row);
-        break;
-        default:
+    stream << this->get_header();
+    stream << this->get_text(row);
 
-        break;
+    if ((type == TableType_MainTable || type == TableType_CalibrationRanges) && points_export) {
+        this->get_points_csv(stream, 0);
     }
 }
 
@@ -612,130 +597,91 @@ void BaseTableView::slot_print() {
 #endif
 }
 
-void BaseTableView::slot_export_html() {
-    bool empty = this->check_empty();
-    if (!empty) {
-        QString filename = this->file_dialog("html");
-        if (filename != "") {
-            QScopedPointer<QFile> file(new QFile(filename));
-            if (file->open(QFile::WriteOnly | QFile::Text)){
-                QTextStream stream(file.get());
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-                stream.setCodec("UTF-8");
-#endif
-                this->get_html_stream(stream);
-                file->close();
-            }
-        }
-    }
+void BaseTableView::slot_export_html()
+{
+    if (this->check_empty())
+        return;
+
+    QString html;
+    QTextStream stream(&html);
+    this->get_html_stream(stream);
+    saveExportData(html.toUtf8(), QStringLiteral("html"));
 }
 
-void BaseTableView::slot_export_pdf() {
-    bool empty = this->check_empty();
-    if (!empty) {
-        QString filename = this->file_dialog("pdf");
-        if (!filename.isEmpty()) {
-            QPdfWriter writer(filename);            // QtGui, не PrintSupport
-            writer.setPageOrientation(QPageLayout::Landscape);
-            // writer.setPageSize(QPageSize(QPageSize::A4));  // при необходимости
+void BaseTableView::slot_export_pdf()
+{
+    if (this->check_empty())
+        return;
 
-            QString print_string;
-            QTextStream stream(&print_string);
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-            stream.setCodec("UTF-8");
-#endif
-            this->get_html_stream(stream);
+    QString print_string;
+    QTextStream stream(&print_string);
+    this->get_html_stream(stream);
 
-            QTextDocument document;
-            document.setHtml(print_string);
-            document.print(&writer);                // QPagedPaintDevice* — принимается
-        }
-    }
+    QByteArray pdfBytes;
+    QBuffer buffer(&pdfBytes);
+    buffer.open(QIODevice::WriteOnly);
+
+    QPdfWriter writer(&buffer);
+    writer.setPageOrientation(QPageLayout::Landscape);
+
+    QTextDocument document;
+    document.setHtml(print_string);
+    document.print(&writer);
+    buffer.close();
+
+    saveExportData(pdfBytes, QStringLiteral("pdf"));
 }
 
-void BaseTableView::slot_export_csv() {
-    bool empty = this->check_empty();
-    if (!empty) {
-        QString filename = this->file_dialog("csv");
-        if (filename != "") {
-            QScopedPointer<QFile> file(new QFile(filename));
-            if (file->open(QFile::WriteOnly | QFile::Text)){
-                QTextStream stream(file.get());
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-                stream.setCodec("UTF-8");
-#endif
-                this->get_csv_stream(stream);
-                file->close();
-            }
-        }
-    }
+void BaseTableView::slot_export_csv()
+{
+    if (this->check_empty())
+        return;
+
+    QString csv;
+    QTextStream stream(&csv);
+    this->get_csv_stream(stream);
+
+    // Добавляем UTF-8 BOM, чтобы Excel на Windows корректно открывал кириллицу в CSV
+    QByteArray bytes("\xEF\xBB\xBF", 3);
+    bytes.append(csv.toUtf8());
+    saveExportData(bytes, QStringLiteral("csv"));
 }
 
-void BaseTableView::slot_export_txt() {
-    bool empty = this->check_empty();
-    if (!empty) {
-        QString filename = this->file_dialog("txt");
-        //same as csv!!!
-        if (filename != "") {
-            QScopedPointer<QFile> file(new QFile(filename));
-            if (file->open(QFile::WriteOnly | QFile::Text)) {
-                QTextStream out(file.get());
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-                out.setCodec("UTF-8");
-#endif
-                QString text = this->get_header();
-                text += this->get_text();
-                text.replace(ELEMENTS_DELIMETER, "\t");
-                out << text;
-                file->close();
-            }
-        }
-    }
+void BaseTableView::slot_export_txt()
+{
+    if (this->check_empty())
+        return;
+
+    QString text = this->get_header();
+    text += this->get_text();
+    text.replace(ELEMENTS_DELIMETER, "\t");
+
+    saveExportData(text.toUtf8(), QStringLiteral("txt"));
 }
 
-void BaseTableView::add_print_export_actions(QMenu *menu) {
-    switch (this->get_table_type()) {
-        case TableType_MainTable:
-            if (!this->selectedIndexes().empty()) {
+void BaseTableView::add_print_export_actions(QMenu *menu)
+{
+    const TableType type = this->get_table_type();
+    if (type == TableType_MainTable && this->selectedIndexes().isEmpty()) {
+        return;
+    }
+
 #ifdef CORE_HAS_PRINTSUPPORT
-                QAction *print_action = new QAction("Распечатать", this);
-                connect(print_action, &QAction::triggered, this, &BaseTableView::slot_print);
-                menu->addAction(print_action);
+    QAction *print_action = new QAction(tr("Распечатать"), menu);
+    connect(print_action, &QAction::triggered, this, &BaseTableView::slot_print);
+    menu->addAction(print_action);
 #endif
-                QAction * export_html_action = new QAction("Экспортировать в html", this);
-                connect(export_html_action, &QAction::triggered, this, &BaseTableView::slot_export_html);
-                menu->addAction(export_html_action);
-                QAction * export_pdf_action = new QAction("Экспортировать в pdf", this);
-                connect(export_pdf_action, &QAction::triggered, this, &BaseTableView::slot_export_pdf);
-                menu->addAction(export_pdf_action);
-                QAction * export_csv_action = new QAction("Экспортировать в csv", this);
-                connect(export_csv_action, &QAction::triggered, this, &BaseTableView::slot_export_csv);
-                menu->addAction(export_csv_action);
-            }
-        break;
-        case TableType_Measurements:
-        case TableType_Calibration:
-        {
-#ifdef CORE_HAS_PRINTSUPPORT
-            QAction *print_action = new QAction("Распечатать", this);
-            connect(print_action, &QAction::triggered, this, &BaseTableView::slot_print);
-            menu->addAction(print_action);
-#endif
-            QAction * export_html_action = new QAction("Экспортировать в html", this);
-            connect(export_html_action, &QAction::triggered, this, &BaseTableView::slot_export_html);
-            menu->addAction(export_html_action);
-            QAction * export_pdf_action = new QAction("Экспортировать в pdf", this);
-            connect(export_pdf_action, &QAction::triggered, this, &BaseTableView::slot_export_pdf);
-            menu->addAction(export_pdf_action);
-            QAction * export_csv_action = new QAction("Экспортировать в csv", this);
-            connect(export_csv_action, &QAction::triggered, this, &BaseTableView::slot_export_csv);
-            menu->addAction(export_csv_action);
-        }
-        break;
-        default:
+    QAction *export_html_action = new QAction(tr("Экспортировать в html"), menu);
+    connect(export_html_action, &QAction::triggered, this, &BaseTableView::slot_export_html);
+    menu->addAction(export_html_action);
 
-        break;
-    }
+    QAction *export_pdf_action = new QAction(tr("Экспортировать в pdf"), menu);
+    connect(export_pdf_action, &QAction::triggered, this, &BaseTableView::slot_export_pdf);
+    menu->addAction(export_pdf_action);
+
+    QAction *export_csv_action = new QAction(tr("Экспортировать в csv"), menu);
+    connect(export_csv_action, &QAction::triggered, this, &BaseTableView::slot_export_csv);
+    menu->addAction(export_csv_action);
 }
 
 bool BaseTableView::check_empty() const {

@@ -9,10 +9,12 @@ set(_core_test_sources
     TestAuth.cpp
     TestJournal.cpp
     TestSmtpClient.cpp
+    TestTableViews.cpp
 
     TestAuth.h
     TestJournal.h
     TestSmtpClient.h
+    TestTableViews.h
 
     resources/resources.qrc
 )

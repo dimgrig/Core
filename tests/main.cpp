@@ -22,6 +22,7 @@
 #include "TestJournal.h"
 #include "TestModbusIntegration.h"
 #include "TestSmtpClient.h"
+#include "TestTableViews.h"
 
 int main(int argc, char *argv[])
 {
@@ -81,6 +82,9 @@ int main(int argc, char *argv[])
 
     TestSmtpClient tsc;
     status |= QTest::qExec(&tsc, argc, argv);
+
+    TestTableViews ttv;
+    status |= QTest::qExec(&ttv, argc, argv);
 
     qCDebug(logDebug) << "=============================================";
     qCDebug(logDebug) << "=================Core tests done=============";

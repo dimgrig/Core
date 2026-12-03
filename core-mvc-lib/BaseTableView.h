@@ -64,84 +64,6 @@ CORE_MVC_LIB_EXPORT void get_html_header_stream(QStringList sl, QStringList sl_c
 CORE_MVC_LIB_EXPORT void get_html_row_stream(QStringList sl, BaseTableView* tw, QTextStream &stream);
 CORE_MVC_LIB_EXPORT void get_csv_row_stream(QStringList sl, BaseTableView* tw, QTextStream &stream);
 
-// template<template<class> class TW, class T, class BT> //T - TestFet2; BT - TestFet //*f - possibly no need cause delimeter get_test and get_test_result
-// void template_get_test_card_html(QString filename, TW<T>* tw, QStringList (BT::*f)() const,
-//               QStringList header_sl, QStringList header_class_sl,
-//               QTextStream &stream, int row) {
-//     Q_UNUSED(row);
-//     TestSequence test_results;
-//     ATMLReader::TestResults<T>(filename.toStdString(), test_results);
-
-//     TestSequence tests;
-//     //qCDebug(logDebug()) << test_results.get_test_card_parameters().get_filename();
-//     ATMLReader::TestDescription<T>(test_results.get_test_card_parameters().get_filename(), tests);
-
-//     stream << QString("<h3>%1</h3>").arg("Тестовая карта");
-//     stream << QString("<h4>%1</h4>").arg(test_results.get_test_card_parameters().get_print_row().c_str());
-//     stream << "<table border=1 cellspacing=0 cellpadding=2>";
-//     get_html_header_stream(header_sl, header_class_sl, tw, stream);
-//     for (const auto & _test : tests) {
-//         std::shared_ptr<T> test = std::dynamic_pointer_cast<T>(_test);
-//         get_html_row_stream((test.get()->*f)(), tw, stream); //std::bind(f, test) //test->get_test_sl()
-//     }
-//     stream << "</table>";
-// }
-
-// template<template<class> class TW, class T, class BT> //T - TestFet2; BT - TestFet
-// void template_get_test_result_html(QString filename, TW<T>* tw, QStringList (BT::*f)() const,
-//               QStringList header_sl, QStringList header_class_sl,
-//               QTextStream &stream, int row) {
-//     Q_UNUSED(row);
-//     TestSequence test_results;
-//     ATMLReader::TestResults<T>(filename.toStdString(), test_results);
-
-//     //stream << QString("<h3>%1</h3>").arg("");
-//     //stream << QString("<h4>%1</h4>").arg("");
-//     stream << "<table border=1 cellspacing=0 cellpadding=2>";
-//     get_html_header_stream(header_sl, header_class_sl, tw, stream);
-//     for (const auto & _test : test_results) {
-//         std::shared_ptr<T> test = std::dynamic_pointer_cast<T>(_test);
-//         get_html_row_stream((test.get()->*f)(), tw, stream); //std::bind(f, test) //test->get_test_sl()
-//     }
-//     stream << "</table>";
-// }
-
-// template<template<class> class TW, class T, class BT>
-// void template_get_test_card_csv(QString filename, TW<T>* tw, QStringList (BT::*f)() const,
-//               QStringList header_sl,
-//               QTextStream &stream, int row) {
-//     Q_UNUSED(row);
-//     TestSequence test_results;
-//     ATMLReader::TestResults<T>(filename.toStdString(), test_results);
-
-//     TestSequence tests;
-//     //qCDebug(logDebug()) << test_results.get_test_card_parameters().get_filename();
-//     ATMLReader::TestDescription<T>(test_results.get_test_card_parameters().get_filename(), tests);
-
-//     get_csv_row_stream(header_sl, tw, stream);
-//     for (const auto & _test : tests) {
-//         std::shared_ptr<T> test = std::dynamic_pointer_cast<T>(_test);
-//         get_csv_row_stream((test.get()->*f)(), tw, stream);
-//     }
-//     stream << "\n";
-// }
-
-// template<template<class> class TW, class T, class BT>
-// void template_get_test_result_csv(QString filename, TW<T>* tw, QStringList (BT::*f)() const,
-//               QStringList header_sl,
-//               QTextStream &stream, int row) {
-//     Q_UNUSED(row);
-//     TestSequence test_results;
-//     ATMLReader::TestResults<T>(filename.toStdString(), test_results);
-
-//     get_csv_row_stream(header_sl, tw, stream);
-//     for (const auto & _test : test_results) {
-//         std::shared_ptr<T> test = std::dynamic_pointer_cast<T>(_test);
-//         get_csv_row_stream((test.get()->*f)(), tw, stream);
-//     }
-//     stream << "\n";
-// }
-
 class CORE_MVC_LIB_EXPORT BaseTableView : public QTableView {
 Q_OBJECT
 public:
@@ -156,9 +78,12 @@ public:
     virtual void get_points_html(QTextStream &stream, int row) {Q_UNUSED(row); Q_UNUSED(stream)}; //non zero cause Test and TestResult not override this
     virtual void get_points_csv(QTextStream &stream, int row) {Q_UNUSED(row); Q_UNUSED(stream)}; //non zero cause Test and TestResult not override this
 
+    void save_settings();
     void restore_settings();
 
     void setModel(QAbstractItemModel *model) override;
+
+    QVariant selectedRowValue(int column, int role = Qt::DisplayRole) const;
 signals:
 
 public slots:
@@ -177,7 +102,6 @@ public slots:
     virtual void slot_export_csv();
     virtual void slot_export_txt();
 
-
     void get_html_stream(QTextStream &stream);
     void get_csv_stream(QTextStream &stream);
 protected slots:
@@ -185,6 +109,16 @@ protected slots:
     void show_column();
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void connectHeaderSaveSignals();
+    void saveExportData(const QByteArray& data, const QString& suffix);
+
+    /// Хук: разрешено ли показывать скрытую колонку в меню заголовка (по умолчанию — да)
+    virtual bool canShowColumn(int column) const { Q_UNUSED(column); return true; }
+
+    /// Хук: добавление специфичных для таблицы пунктов в начало меню заголовка
+    virtual void addCustomHeaderActions(QMenu* menu, int logicalIndex) {
+        Q_UNUSED(menu); Q_UNUSED(logicalIndex);
+    }
 
     void add_print_export_actions(QMenu *menu);
 
@@ -198,6 +132,8 @@ protected:
 
     QString _table_title;
     QString _table_subtitle;
+
+    QTimer* m_saveSettingsTimer = nullptr;
 private:
 
 };
