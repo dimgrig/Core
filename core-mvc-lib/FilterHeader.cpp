@@ -141,11 +141,12 @@ void FilterHeader::showFilterMenu(int section, const QPoint& pos) {
     // ---------- Кастомный виджет ----------
     if (customWidgetFactories.contains(section)) {
         QWidget *filterWidget = customWidgetFactories[section](); // создаём без родителя
-        QMenu menu;
+        QMenu *menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
 
-        QWidget *container = new QWidget(&menu);
+        QWidget *container = new QWidget(menu);
         QVBoxLayout *vlay = new QVBoxLayout(container);
-        vlay->addWidget(filterWidget);   // теперь filterWidget без родителя — ошибки нет
+        vlay->addWidget(filterWidget); // теперь filterWidget без родителя — ошибки нет
 
         QPushButton *applyBtn = new QPushButton(tr("Применить"), container);
         QPushButton *clearBtn = new QPushButton(tr("Очистить"), container);
@@ -154,38 +155,40 @@ void FilterHeader::showFilterMenu(int section, const QPoint& pos) {
         btnLay->addWidget(clearBtn);
         vlay->addLayout(btnLay);
 
-        QWidgetAction *action = new QWidgetAction(&menu);
+        QWidgetAction *action = new QWidgetAction(menu);
         action->setDefaultWidget(container);
-        menu.addAction(action);
+        menu->addAction(action);
 
         // Кнопка "Применить"
         auto applyHandler = customApplyHandlers[section];
-        connect(applyBtn, &QPushButton::clicked, [this, section, filterWidget, applyHandler, &menu]() {
-            menu.close();
-            applyHandler(filterWidget);   // вызываем колбек, передавая временный виджет
+        connect(applyBtn, &QPushButton::clicked, menu, [filterWidget, applyHandler, menu]() {
+            applyHandler(filterWidget);
+            menu->close();
         });
 
         // Кнопка "Очистить"
-        connect(clearBtn, &QPushButton::clicked, [this, section, &menu]() {
-            menu.close();
-            clearFilter(section);         // сброс фильтра через стандартный механизм
+        connect(clearBtn, &QPushButton::clicked, menu, [this, section, menu]() {
+            clearFilter(section);
+            menu->close();
         });
 
-        menu.exec(pos);
-        filterWidget->deleteLater();      // удаляем временный виджет после закрытия меню
+        // Удаляем временный виджет при закрытии меню
+        connect(menu, &QMenu::aboutToHide, filterWidget, &QObject::deleteLater);
+
+        menu->popup(pos);
         return;
     }
 
-    QMenu menu;
+    QMenu *menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
 
-    QWidget* widget = new QWidget(&menu);
+    QWidget* widget = new QWidget(menu);
     QVBoxLayout* layout = new QVBoxLayout(widget);
     QPushButton* applyButton = new QPushButton("Применить", widget);
 
     if (this->dates.contains(section)) {
         QPushButton* resetButton = new QPushButton("Сбросить", widget);
 
-        //дата
         CalendarWidget* calendar = new CalendarWidget(widget);
         {
             QDate startDate;
@@ -200,22 +203,18 @@ void FilterHeader::showFilterMenu(int section, const QPoint& pos) {
         layout->addWidget(applyButton);
         layout->addWidget(resetButton);
 
-        connect(applyButton, &QPushButton::clicked, [&]() {
-            menu.close();
-
-            // auto selected = calendar->selectedDate();
-            // QString selected_str = selected.toString(ISO_DATE_FORMAT);
-            // onFilterTextChanged(section, selected_str);
-
+        // ВАЖНО: захватываем по значению (menu, calendar), НЕ по ссылке [&]!
+        connect(applyButton, &QPushButton::clicked, menu, [this, section, calendar, menu]() {
             QDate start = calendar->startDate();
             QDate end = calendar->endDate();
             QString date_filter = this->createDateFilter(start, end);
             onFilterTextChanged(section, date_filter);
+            menu->close();
         });
 
-        connect(resetButton, &QPushButton::clicked, [&]() {
-            menu.close();
+        connect(resetButton, &QPushButton::clicked, menu, [this, section, menu]() {
             clearFilter(section);
+            menu->close();
         });
     } else if (this->datetimes.contains(section)) {
         QPushButton* resetButton = new QPushButton("Сбросить", widget);
@@ -232,21 +231,19 @@ void FilterHeader::showFilterMenu(int section, const QPoint& pos) {
         layout->addWidget(applyButton);
         layout->addWidget(resetButton);
 
-        connect(applyButton, &QPushButton::clicked, [&]() {
-            menu.close();
-
+        connect(applyButton, &QPushButton::clicked, menu, [this, section, dtrw, menu]() {
             QDateTime start = dtrw->startDateTime();
             QDateTime end = dtrw->endDateTime();
             QString date_time_filter = this->createDateTimeFilter(start, end);
             onFilterTextChanged(section, date_time_filter);
+            menu->close();
         });
 
-        connect(resetButton, &QPushButton::clicked, [&]() {
-            menu.close();
+        connect(resetButton, &QPushButton::clicked, menu, [this, section, menu]() {
             clearFilter(section);
+            menu->close();
         });
     } else {
-        // Создаем виджет с полем ввода и кнопкой
         QLineEdit* filterEdit = new QLineEdit(widget);
 
         QString text = filters.value(section);
@@ -255,42 +252,31 @@ void FilterHeader::showFilterMenu(int section, const QPoint& pos) {
         layout->addWidget(filterEdit);
         layout->addWidget(applyButton);
 
-        {
-            //cross for QLineEdit
+        QAction* clearAction = filterEdit->addAction(
+            QApplication::style()->standardIcon(QStyle::SP_DialogCloseButton),
+            QLineEdit::TrailingPosition
+            );
 
-            // Добавляем иконку крестика справа
-            QAction* clearAction = filterEdit->addAction(
-                QApplication::style()->standardIcon(QStyle::SP_DialogCloseButton),
-                QLineEdit::TrailingPosition
-                );
+        clearAction->setVisible(!filterEdit->text().isEmpty());
+        connect(clearAction, &QAction::triggered, filterEdit, &QLineEdit::clear);
+        connect(filterEdit, &QLineEdit::textChanged, [filterEdit, clearAction](const QString& text) {
+            clearAction->setVisible(!text.isEmpty());
+        });
 
-            clearAction->setVisible(!filterEdit->text().isEmpty());
-
-            // Очищаем текст при клике
-            connect(clearAction, &QAction::triggered, filterEdit, &QLineEdit::clear);
-
-            // Скрываем иконку, когда текста нет
-            connect(filterEdit, &QLineEdit::textChanged, [filterEdit, clearAction](const QString& text) {
-                clearAction->setVisible(!text.isEmpty());
-            });
-
-            connect(filterEdit, &QLineEdit::returnPressed, applyButton, &QPushButton::click);
-            // Применяем фильтр и закрываем меню по нажатию кнопки
-            connect(applyButton, &QPushButton::clicked, [&]() {
-                menu.close();
-                QString text = filterEdit->text();
-                text = checkLogLevelFromText(section, text);
-                onFilterTextChanged(section, text);
-            });                      
-        }
+        connect(filterEdit, &QLineEdit::returnPressed, applyButton, &QPushButton::click);
+        connect(applyButton, &QPushButton::clicked, menu, [this, section, filterEdit, menu]() {
+            QString text = filterEdit->text();
+            text = checkLogLevelFromText(section, text);
+            onFilterTextChanged(section, text);
+            menu->close();
+        });
     }
 
-    // Добавляем виджет через QWidgetAction
-    QWidgetAction* action = new QWidgetAction(&menu);
+    QWidgetAction* action = new QWidgetAction(menu);
     action->setDefaultWidget(widget);
-    menu.addAction(action);
+    menu->addAction(action);
 
-    menu.exec(pos);
+    menu->popup(pos);
 }
 
 void FilterHeader::onFilterTextChanged(int section, const QString& text) {
