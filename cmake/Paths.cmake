@@ -82,7 +82,25 @@ endif()
 if(NOT DEFINED QT_VERSION_MAJOR)
     message(FATAL_ERROR "QT_VERSION_MAJOR must be set before include(cmake/Paths.cmake)")
 endif()
-set(CORE_INSTALL_QT_SUBDIR "qt${QT_VERSION_MAJOR}")
+
+# ── Разведение хостовой и Wasm-сборок SDK ──────────────────────────────
+#   хост: ~/.local/core/qt6/<version>/{include,lib}       (как было)
+#   wasm: ~/.local/core/wasm-qt6/<version>/{include,lib}  (отдельное дерево)
+#
+# Разводим на уровне QT_SUBDIR, а НЕ install-relative subdir'ов, потому что:
+#   1) install-relative пути остаются "include"/"lib" → CoreTargets.cmake
+#      остаётся relocatable (_IMPORT_PREFIX вычисляется корректно);
+#   2) symlink latest создаётся sibling'ом к префиксу (см. CMakeLists.txt),
+#      поэтому автоматически получается свой для каждой платформы:
+#        ~/.local/core/qt6/latest      -> <version>
+#        ~/.local/core/wasm-qt6/latest -> <version>
+#   3) CORE_DEPLOY_LIBDIR (POST_BUILD-копии) разъезжается сам.
+# CORE_IS_WASM выставляется в корневом CMakeLists.txt ДО include(Paths.cmake).
+if(CORE_IS_WASM)
+    set(CORE_INSTALL_QT_SUBDIR "wasm-qt${QT_VERSION_MAJOR}")
+else()
+    set(CORE_INSTALL_QT_SUBDIR "qt${QT_VERSION_MAJOR}")
+endif()
 
 set(_CORE_INSTALL_PREFIX_USER_SET FALSE)
 if(DEFINED CORE_INSTALL_PREFIX)
@@ -148,6 +166,17 @@ endif()
 
 # Абсолютный путь для POST_BUILD deploy-копий (аналог core-deploy.pri)
 set(CORE_DEPLOY_LIBDIR "${CMAKE_INSTALL_PREFIX}/${CORE_INSTALL_LIBDIR}")
+
+# Страховка: префикс мог прийти из env/-D и указывать в хостовое дерево.
+# Тогда wasm .a окажутся вперемешку с хостовыми .so — тихо линковать нельзя.
+if(CORE_IS_WASM AND CMAKE_INSTALL_PREFIX MATCHES "/qt${QT_VERSION_MAJOR}(/|$)")
+    message(WARNING
+        "Core: WASM build is installing into the HOST tree:\n"
+        "  ${CMAKE_INSTALL_PREFIX}\n"
+        "Wasm .a archives will be mixed with host .so libraries.\n"
+        "Unset CORE_INSTALL_PREFIX (auto-layout uses wasm-qt${QT_VERSION_MAJOR}) "
+        "or set it to .../wasm-qt${QT_VERSION_MAJOR}/${CORE_VERSION}")
+endif()
 
 message(STATUS "Core Qt subdir: ${CORE_INSTALL_QT_SUBDIR}")
 message(STATUS "Core install prefix: ${CMAKE_INSTALL_PREFIX}")
