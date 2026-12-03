@@ -947,50 +947,91 @@ GraphStyle CustomPlotBase::loadStyle(const QString& styleKey, int colorIndex) co
     return style;
 }
 
-void CustomPlotBase::showStyleDialog(QCPGraph* graph) {
+void CustomPlotBase::showStyleDialog(QCPGraph* graph)
+{
     if (!graph) return;
-    QString key = graph->property("styleKey").toString();
+    const QString key = graph->property("styleKey").toString();
     if (key.isEmpty()) return;
 
-    int colorIdx = graph->property("colorIndex").toInt();
-    GraphStyle style = loadStyle(key, colorIdx);
+    const int colorIdx = graph->property("colorIndex").toInt();
+    const GraphStyle style = loadStyle(key, colorIdx);
 
-    // 1. Цвет
-    QColor newColor = QColorDialog::getColor(style.color, this, tr("Цвет графика"));
-    if (!newColor.isValid()) return;
+    QPointer<CustomPlotBase> self(this);
+    QPointer<QCPGraph> safeGraph(graph);
 
-    // 2. Толщина
-    bool ok;
-    int newWidth = QInputDialog::getInt(this, tr("Толщина линии"),
-                                        tr("Толщина (1–10):"), style.width, 1, 10, 1, &ok);
-    if (!ok) return;
+    // 1. Цвет (неблокирующий QColorDialog::open)
+    auto *colorDlg = new QColorDialog(style.color, this);
+    colorDlg->setWindowModality(Qt::WindowModal);
+    colorDlg->setAttribute(Qt::WA_DeleteOnClose, true);
+    colorDlg->setWindowTitle(tr("Цвет графика"));
 
-    // 3. Стиль линии
-    QStringList styleNames = {
-        tr("Сплошная"),
-        tr("Пунктир"),
-        tr("Тире"),
-        tr("Штрих-пунктир"),
-        tr("Штрих-точка-точка")
-    };
-    QVector<Qt::PenStyle> penStyles = {
-        Qt::PenStyle::SolidLine,
-        Qt::PenStyle::DashLine,
-        Qt::PenStyle::DotLine,
-        Qt::PenStyle::DashDotLine,
-        Qt::PenStyle::DashDotDotLine
-    };
-    int currentIdx = penStyles.indexOf(style.penStyle);
-    if (currentIdx < 0) currentIdx = 0;
-    QString selected = QInputDialog::getItem(this, tr("Стиль линии"),
-                                             tr("Стиль:"), styleNames, currentIdx, false, &ok);
-    if (!ok) return;
-    int idx = styleNames.indexOf(selected);
-    if (idx < 0) idx = 0;
+    connect(colorDlg, &QColorDialog::finished, colorDlg,
+            [self, safeGraph, colorDlg, key, style](int resColor) {
+                if (!self || !safeGraph || resColor != QDialog::Accepted) return;
+                const QColor newColor = colorDlg->selectedColor();
+                if (!newColor.isValid()) return;
 
-    GraphStyle newStyle { newColor, newWidth, this->defaultGraphLineStyle(), penStyles[idx] };
-    applyGraphStyle(graph, newStyle);
-    saveStyle(key, newStyle);
+                // 2. Толщина (неблокирующий QInputDialog::open)
+                auto *widthDlg = new QInputDialog(self);
+                widthDlg->setWindowModality(Qt::WindowModal);
+                widthDlg->setAttribute(Qt::WA_DeleteOnClose, true);
+                widthDlg->setWindowTitle(self->tr("Толщина линии"));
+                widthDlg->setLabelText(self->tr("Толщина (1–10):"));
+                widthDlg->setInputMode(QInputDialog::IntInput);
+                widthDlg->setIntRange(1, 10);
+                widthDlg->setIntStep(1);
+                widthDlg->setIntValue(style.width);
+
+                connect(widthDlg, &QInputDialog::finished, widthDlg,
+                        [self, safeGraph, widthDlg, key, style, newColor](int resWidth) {
+                            if (!self || !safeGraph || resWidth != QDialog::Accepted) return;
+                            const int newWidth = widthDlg->intValue();
+
+                            // 3. Стиль линии (неблокирующий QInputDialog::open)
+                            const QStringList styleNames = {
+                                self->tr("Сплошная"),
+                                self->tr("Пунктир"),
+                                self->tr("Тире"),
+                                self->tr("Штрих-пунктир"),
+                                self->tr("Штрих-точка-точка")
+                            };
+                            const QVector<Qt::PenStyle> penStyles = {
+                                Qt::PenStyle::SolidLine,
+                                Qt::PenStyle::DashLine,
+                                Qt::PenStyle::DotLine,
+                                Qt::PenStyle::DashDotLine,
+                                Qt::PenStyle::DashDotDotLine
+                            };
+                            int currentIdx = penStyles.indexOf(style.penStyle);
+                            if (currentIdx < 0) currentIdx = 0;
+
+                            auto *styleDlg = new QInputDialog(self);
+                            styleDlg->setWindowModality(Qt::WindowModal);
+                            styleDlg->setAttribute(Qt::WA_DeleteOnClose, true);
+                            styleDlg->setWindowTitle(self->tr("Стиль линии"));
+                            styleDlg->setLabelText(self->tr("Стиль:"));
+                            styleDlg->setComboBoxItems(styleNames);
+                            styleDlg->setComboBoxEditable(false);
+                            styleDlg->setTextValue(styleNames.at(currentIdx));
+
+                            connect(styleDlg, &QInputDialog::finished, styleDlg,
+                                    [self, safeGraph, styleDlg, key, newColor, newWidth, styleNames, penStyles](int resStyle) {
+                                        if (!self || !safeGraph || resStyle != QDialog::Accepted) return;
+                                        int idx = styleNames.indexOf(styleDlg->textValue());
+                                        if (idx < 0) idx = 0;
+
+                                        const GraphStyle newStyle { newColor, newWidth, self->defaultGraphLineStyle(), penStyles[idx] };
+                                        self->applyGraphStyle(safeGraph, newStyle);
+                                        self->saveStyle(key, newStyle);
+                                    });
+
+                            styleDlg->open();
+                        });
+
+                widthDlg->open();
+            });
+
+    colorDlg->open();
 }
 
 void CustomPlotBase::addScaleActions(QMenu *menu) {

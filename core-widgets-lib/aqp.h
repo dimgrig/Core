@@ -1,21 +1,11 @@
 #ifndef AQP_HPP
 #define AQP_HPP
-/*
-    Copyright (c) 2009-10 Qtrac Ltd. All rights reserved.
 
-    This program or module is free software: you can redistribute it
-    and/or modify it under the terms of the GNU General Public License
-    as published by the Free Software Foundation, either version 3 of
-    the License, or (at your option) any later version. It is provided
-    for educational purposes and is distributed in the hope that it will
-    be useful, but WITHOUT ANY WARRANTY; without even the implied
-    warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
-    the GNU General Public License for more details.
-*/
 #include <iostream>
 
 #include <QApplication>
 #include <QByteArray>
+#include <QLineEdit>
 #include <QList>
 #include <QMessageBox>
 #include <QSet>
@@ -81,6 +71,21 @@ CORE_WIDGETS_LIB_EXPORT void questionAsync(QWidget *parent, const QString &title
 CORE_WIDGETS_LIB_EXPORT void okToDeleteAsync(QWidget *parent, const QString &title,
                                              const QString &text, std::function<void(bool)> callback,
                                              const QString &detailedText = QString());
+CORE_WIDGETS_LIB_EXPORT void getTextAsync(QWidget *parent, const QString &title,
+                                          const QString &label, std::function<void(const QString &text, bool ok)> callback,
+                                          QLineEdit::EchoMode mode = QLineEdit::Normal,
+                                          const QString &defaultText = QString());
+CORE_WIDGETS_LIB_EXPORT void getIntAsync(QWidget *parent, const QString &title,
+                                         const QString &label, int value, int minValue, int maxValue, int step,
+                                         std::function<void(int value, bool ok)> callback);
+CORE_WIDGETS_LIB_EXPORT void getDoubleAsync(QWidget *parent, const QString &title,
+                                            const QString &label, double value, double minValue, double maxValue, int decimals,
+                                            std::function<void(double value, bool ok)> callback);
+CORE_WIDGETS_LIB_EXPORT void getColorAsync(QWidget *parent, const QColor &initial,
+                                           const QString &title, std::function<void(const QColor &color)> callback);
+CORE_WIDGETS_LIB_EXPORT void getItemAsync(QWidget *parent, const QString &title,
+                                          const QString &label, const QStringList &items, int current, bool editable,
+                                          std::function<void(const QString &item, bool ok)> callback);
 
 template<typename T>
 bool okToClearData(bool (T::*saveData)(), T *parent,

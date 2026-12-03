@@ -64,32 +64,23 @@ void DynamicListWidget::showContextMenu(const QPoint &pos)
 
 void DynamicListWidget::onAddItem()
 {
-    //bool ok;
-    // QString text = QInputDialog::getText(this, tr("Добавление"),
-    //                                      tr("Введите наименование элемента:"),
-    //                                      QLineEdit::Normal,
-    //                                      QString(), &ok);
-    QInputDialog dialog(this);
-    dialog.setWindowTitle(tr("Добавление"));
-    dialog.setLabelText(tr("Введите наименование элемента:"));
-    dialog.setOkButtonText(tr("OK"));
-    dialog.setCancelButtonText(tr("Отмена"));
-    dialog.setTextEchoMode(QLineEdit::Normal);
+    QPointer<DynamicListWidget> self(this);
+    AQP::getTextAsync(this, tr("Добавление"), tr("Введите наименование элемента:"),
+                      [self](const QString &rawText, bool ok) {
+                          if (!self || !ok) return;
 
-    if (dialog.exec() != QDialog::Accepted)
-        return;
+                          const QString text = rawText.trimmed();
+                          if (text.isEmpty()) {
+                              AQP::warning(self, tr("Внимание"), tr("Ошибка"),
+                                           tr("Наименование не может быть пустым"), 0, 3000);
+                              return;
+                          }
 
-    const QString text = dialog.textValue().trimmed();
-    if (text.isEmpty()) {
-        AQP::warning(this, tr("Внимание"), tr("Ошибка"),
-                     tr("Наименование не может быть пустым"), 0, 3000);
-        return;
-    }
-
-    auto *item = new QListWidgetItem(text);
-    addItem(item);
-    setCurrentItem(item);
-    emit itemsChanged();
+                          auto *item = new QListWidgetItem(text);
+                          self->addItem(item);
+                          self->setCurrentItem(item);
+                          emit self->itemsChanged();
+                      });
 }
 
 void DynamicListWidget::onEditItem()
@@ -106,30 +97,27 @@ void DynamicListWidget::editItem(QListWidgetItem *item)
 {
     if (!item) return;
 
-    QInputDialog dialog(this);
-    dialog.setWindowTitle(tr("Редактирование"));
-    dialog.setLabelText(tr("Редактирование элемента:"));
-    dialog.setOkButtonText(tr("OK"));
-    dialog.setCancelButtonText(tr("Отмена"));
-    dialog.setTextEchoMode(QLineEdit::Normal);
-    dialog.setTextValue(item->text());
+    const int row = this->row(item);
+    if (row < 0) return;
 
-    if (dialog.exec() != QDialog::Accepted)
-        return;
+    QPointer<DynamicListWidget> self(this);
+    AQP::getTextAsync(this, tr("Редактирование"), tr("Редактирование элемента:"),
+                      [self, row](const QString &rawText, bool ok) {
+                          if (!self || !ok) return;
+                          QListWidgetItem *target = self->item(row);
+                          if (!target) return;
 
-    const QString newText = dialog.textValue().trimmed();
-    if (newText.isEmpty()) {
-        AQP::warning(this, tr("Внимание"), tr("Ошибка"),
-                     tr("Наименование не может быть пустым"), 0, 3000);
-        return;
-    }
+                          const QString newText = rawText.trimmed();
+                          if (newText.isEmpty()) {
+                              AQP::warning(self, tr("Внимание"), tr("Ошибка"),
+                                           tr("Наименование не может быть пустым"), 0, 3000);
+                              return;
+                          }
+                          if (newText == target->text()) return;
 
-    // Ничего не поменялось — выходим без эмита
-    if (newText == item->text())
-        return;
-
-    item->setText(newText);
-    emit itemsChanged();
+                          target->setText(newText);
+                          emit self->itemsChanged();
+                      }, QLineEdit::Normal, item->text());
 }
 
 void DynamicListWidget::deleteItem(QListWidgetItem *item)

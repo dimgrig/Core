@@ -282,29 +282,27 @@ void Users::onSetDefault() {
     user.from_text(selected.first()->text());
 
     // Запрашиваем пароль (можно использовать QInputDialog)
-    bool ok;
-    QString password = QInputDialog::getText(this, tr("Пароль"),
-                                             tr("Введите пароль пользователя:"),
-                                             QLineEdit::Password, "", &ok);
-    if (!ok) return;
+    AQP::getTextAsync(this, tr("Пароль"), tr("Введите пароль пользователя:"),
+                      [this, user](const QString &password, bool ok) {
+                          if (!ok) return;
+                          // Проверяем пароль (опционально)
+                          User_s* found = find(user.name, password.toStdString());
+                          if (!found) {
+                              AQP::warning(this, tr("Внимание"), tr("Ошибка"), tr("Неверный пароль"), 0, 3000);
+                              return;
+                          }
 
-    // Проверяем пароль (опционально)
-    User_s* found = find(user.name, password.toStdString());
-    if (!found) {
-        AQP::warning(this, tr("Внимание"), tr("Ошибка"), tr("Неверный пароль"), 0, 3000);
-        return;
-    }
+                          setDefaultUser(QString::fromStdString(user.name), password);
+                          this->ui->l_defaultUser->setText(user.name);
+                          AQP::information(this, tr("Информация"), tr("Пользователь %1 сохранён как пользователь по умолчанию").arg(user.name));
 
-    setDefaultUser(QString::fromStdString(user.name), password);
-    this->ui->l_defaultUser->setText(user.name);
-    AQP::information(this, tr("Информация"), tr("Пользователь %1 сохранён как пользователь по умолчанию").arg(user.name));
-
-    if (auto* j = JournalAccess::journal()) {
-        j->info(Category::Users,
-                QString("Пользователь по умолчанию изменён на \"%1\" (инициатор: \"%2\")")
-                    .arg(user.name)
-                    .arg(auth_user.user.name));
-    }
+                          if (auto* j = JournalAccess::journal()) {
+                              j->info(Category::Users,
+                                      QString("Пользователь по умолчанию изменён на \"%1\" (инициатор: \"%2\")")
+                                          .arg(user.name)
+                                          .arg(auth_user.user.name));
+                          }
+                      }, QLineEdit::Password);
 }
 
 void Users::onClearDefault() {

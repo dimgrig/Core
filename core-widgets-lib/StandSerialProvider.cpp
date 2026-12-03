@@ -59,6 +59,9 @@ void StandSerialProvider::initSerial()
 
 QString StandSerialProvider::requestSerialFromUser()
 {
+#ifdef Q_OS_WASM
+    return QString();
+#else
     while (true) {
         bool ok = false;
         QString input = QInputDialog::getText(
@@ -74,13 +77,13 @@ QString StandSerialProvider::requestSerialFromUser()
             return input;
         }
 
-        // Если нажали Cancel или оставили поле пустым — предупреждаем, что номер обязателен
         QMessageBox::warning(
             QApplication::activeWindow(),
             tr("Внимание"),
             tr("Заводской номер стенда обязателен для формирования протоколов поверки.")
             );
     }
+#endif
 }
 
 void StandSerialProvider::resetSerial()

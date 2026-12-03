@@ -1,20 +1,9 @@
-/*
-    Copyright (c) 2009-10 Qtrac Ltd. All rights reserved.
-
-    This program or module is free software: you can redistribute it
-    and/or modify it under the terms of the GNU General Public License
-    as published by the Free Software Foundation, either version 3 of
-    the License, or (at your option) any later version. It is provided
-    for educational purposes and is distributed in the hope that it will
-    be useful, but WITHOUT ANY WARRANTY; without even the implied
-    warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
-    the GNU General Public License for more details.
-*/
-
 #include "aqp.h"
 #include <QApplication>
+#include <QColorDialog>
 #include <QDir>
 #include <QFile>
+#include <QInputDialog>
 #include <QHash>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -229,6 +218,127 @@ void okToDeleteAsync(QWidget *parent, const QString &title,
 {
     questionAsync(parent, title, text, std::move(callback), detailedText,
                   QObject::tr("У&далить"), QObject::tr("Отме&на"));
+}
+
+void getTextAsync(QWidget *parent, const QString &title,
+                  const QString &label, std::function<void(const QString &, bool)> callback,
+                  QLineEdit::EchoMode mode, const QString &defaultText)
+{
+    auto *dialog = new QInputDialog(parent);
+    if (parent)
+        dialog->setWindowModality(Qt::WindowModal);
+    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+    dialog->setWindowTitle(title);
+    dialog->setLabelText(label);
+    dialog->setTextEchoMode(mode);
+    dialog->setTextValue(defaultText);
+    dialog->setOkButtonText(QObject::tr("OK"));
+    dialog->setCancelButtonText(QObject::tr("Отмена"));
+
+    QObject::connect(dialog, &QInputDialog::finished, dialog, [dialog, callback](int result) {
+        if (callback) {
+            callback(dialog->textValue(), result == QDialog::Accepted);
+        }
+    });
+
+    dialog->open();
+}
+
+void getIntAsync(QWidget *parent, const QString &title,
+                 const QString &label, int value, int minValue, int maxValue, int step,
+                 std::function<void(int, bool)> callback)
+{
+    auto *dialog = new QInputDialog(parent);
+    if (parent)
+        dialog->setWindowModality(Qt::WindowModal);
+    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+    dialog->setWindowTitle(title);
+    dialog->setLabelText(label);
+    dialog->setInputMode(QInputDialog::IntInput);
+    dialog->setIntRange(minValue, maxValue);
+    dialog->setIntStep(step);
+    dialog->setIntValue(value);
+    dialog->setOkButtonText(QObject::tr("OK"));
+    dialog->setCancelButtonText(QObject::tr("Отмена"));
+
+    QObject::connect(dialog, &QInputDialog::finished, dialog, [dialog, callback](int result) {
+        if (callback) {
+            callback(dialog->intValue(), result == QDialog::Accepted);
+        }
+    });
+
+    dialog->open();
+}
+
+void getDoubleAsync(QWidget *parent, const QString &title,
+                    const QString &label, double value, double minValue, double maxValue, int decimals,
+                    std::function<void(double, bool)> callback)
+{
+    auto *dialog = new QInputDialog(parent);
+    if (parent)
+        dialog->setWindowModality(Qt::WindowModal);
+    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+    dialog->setWindowTitle(title);
+    dialog->setLabelText(label);
+    dialog->setInputMode(QInputDialog::DoubleInput);
+    dialog->setDoubleRange(minValue, maxValue);
+    dialog->setDoubleDecimals(decimals);
+    dialog->setDoubleValue(value);
+    dialog->setOkButtonText(QObject::tr("OK"));
+    dialog->setCancelButtonText(QObject::tr("Отмена"));
+
+    QObject::connect(dialog, &QInputDialog::finished, dialog, [dialog, callback](int result) {
+        if (callback) {
+            callback(dialog->doubleValue(), result == QDialog::Accepted);
+        }
+    });
+
+    dialog->open();
+}
+
+void getColorAsync(QWidget *parent, const QColor &initial,
+                   const QString &title, std::function<void(const QColor &)> callback)
+{
+    auto *dialog = new QColorDialog(initial, parent);
+    if (parent)
+        dialog->setWindowModality(Qt::WindowModal);
+    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+    dialog->setWindowTitle(title);
+
+    QObject::connect(dialog, &QColorDialog::finished, dialog, [dialog, callback](int result) {
+        if (callback) {
+            callback(result == QDialog::Accepted ? dialog->selectedColor() : QColor());
+        }
+    });
+
+    dialog->open();
+}
+
+void getItemAsync(QWidget *parent, const QString &title,
+                  const QString &label, const QStringList &items, int current, bool editable,
+                  std::function<void(const QString &, bool)> callback)
+{
+    auto *dialog = new QInputDialog(parent);
+    if (parent)
+        dialog->setWindowModality(Qt::WindowModal);
+    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
+    dialog->setWindowTitle(title);
+    dialog->setLabelText(label);
+    dialog->setComboBoxItems(items);
+    dialog->setComboBoxEditable(editable);
+    if (current >= 0 && current < items.size()) {
+        dialog->setTextValue(items.at(current));
+    }
+    dialog->setOkButtonText(QObject::tr("OK"));
+    dialog->setCancelButtonText(QObject::tr("Отмена"));
+
+    QObject::connect(dialog, &QInputDialog::finished, dialog, [dialog, callback](int result) {
+        if (callback) {
+            callback(dialog->textValue(), result == QDialog::Accepted);
+        }
+    });
+
+    dialog->open();
 }
 
 void hoursMinutesSecondsForMSec(const int msec, int *hours,
