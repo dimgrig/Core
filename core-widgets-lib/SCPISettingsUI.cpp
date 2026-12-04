@@ -114,25 +114,24 @@ void SCPISettingsUI::read_config(SCPISettings settings){
     this->setSettingsToUi(settings);
 }
 
-SCPISettings SCPISettingsUI::write_config(){
+SCPISettings SCPISettingsUI::write_config()
+{
     SCPISettings settings = this->getSettingsFromUi();
 
-    QSettings config(CoreConfig::configFile(), QSettings::IniFormat);
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    config.setIniCodec("UTF-8"); //Windows-1251
-#endif
-
-    config.beginGroup("SCPI");
-    config.setValue("SCPI_ENABLE", settings.SCPI_ENABLE);
-    config.setValue("SCPI_TYPE", settings.SCPI_TYPE);
-    config.setValue("SCPI_IP", settings.SCPI_IP);
-    config.setValue("SCPI_PORT", settings.SCPI_PORT);
-    config.setValue("SCPI_SERIAL_PORT", settings.SCPI_SERIAL_PORT);
-    config.setValue("SCPI_BAUDRATE", settings.SCPI_BAUDRATE);
-    config.setValue("SCPI_DATA_BITS", settings.SCPI_DATA_BITS);
-    config.setValue("SCPI_STOP_BITS", settings.SCPI_STOP_BITS);
-    config.setValue("SCPI_PARITY", settings.SCPI_PARITY);
-    config.endGroup();
+    auto config = CoreConfig::createConfigSettings();
+    config->beginGroup("SCPI");
+    config->setValue("SCPI_ENABLE", settings.SCPI_ENABLE);
+    config->setValue("SCPI_TYPE", settings.SCPI_TYPE);
+    config->setValue("SCPI_IP", settings.SCPI_IP);
+    config->setValue("SCPI_PORT", settings.SCPI_PORT);
+    config->setValue("SCPI_SERIAL_PORT", settings.SCPI_SERIAL_PORT);
+    config->setValue("SCPI_BAUDRATE", settings.SCPI_BAUDRATE);
+    config->setValue("SCPI_DATA_BITS", settings.SCPI_DATA_BITS);
+    config->setValue("SCPI_STOP_BITS", settings.SCPI_STOP_BITS);
+    config->setValue("SCPI_PARITY", settings.SCPI_PARITY);
+    config->endGroup();
+    config->sync();
 
     return settings;
 }
+

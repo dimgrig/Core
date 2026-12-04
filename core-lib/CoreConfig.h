@@ -2,6 +2,9 @@
 #define CORECONFIG_H
 
 #include <qnamespace.h>
+#include <memory>
+
+#include <QSettings>
 
 #include "enum_macro.h"
 
@@ -175,6 +178,8 @@ namespace CoreConfig {
     QString databaseFile();
 
     void initializeDefaultFiles(const QString &sourceDir);
+
+    std::unique_ptr<QSettings> createConfigSettings();
 }
 
 #endif // CORECONFIG_H

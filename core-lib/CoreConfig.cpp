@@ -181,3 +181,18 @@ void CoreConfig::initializeDefaultFiles(const QString &sourceDir)
         //qDebug() << "docroot already exists at" << docrootDst << ", skipping copy";
     }
 }
+
+std::unique_ptr<QSettings> CoreConfig::createConfigSettings()
+{
+#ifdef Q_OS_WASM
+    const QString org = QCoreApplication::organizationName().isEmpty()
+                            ? QStringLiteral(__ORGANIZATION_NAME)
+                            : QCoreApplication::organizationName();
+    const QString app = (QCoreApplication::applicationName().isEmpty()
+                             ? QStringLiteral("app")
+                             : QCoreApplication::applicationName()) + QStringLiteral("_config");
+    return std::make_unique<QSettings>(QSettings::WebLocalStorageFormat, QSettings::UserScope, org, app);
+#else
+    return std::make_unique<QSettings>(CoreConfig::configFile(), QSettings::IniFormat);
+#endif
+}

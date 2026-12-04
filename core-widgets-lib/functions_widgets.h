@@ -12,6 +12,7 @@ CORE_WIDGETS_LIB_EXPORT void delegate_selection_paint(QPainter *painter,
                               QStyleOptionViewItem &opt,
                               const QModelIndex &index);
 
+CORE_WIDGETS_LIB_EXPORT void centerOnActiveWindowScreen(QWidget* widget);
 CORE_WIDGETS_LIB_EXPORT void center_dialog_mainwindow(QDialog* dialog);
 CORE_WIDGETS_LIB_EXPORT void center_dialog(QDialog *dialog);
 

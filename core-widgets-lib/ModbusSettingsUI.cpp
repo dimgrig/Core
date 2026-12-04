@@ -151,28 +151,26 @@ void ModbusSettingsUI::read_config(ModbusSettings settings){
     this->setSettingsToUi(settings);
 }
 
-ModbusSettings ModbusSettingsUI::write_config(){
+ModbusSettings ModbusSettingsUI::write_config()
+{
     ModbusSettings modbus_settings = this->getSettingsFromUi();
 
-    QSettings config(CoreConfig::configFile(), QSettings::IniFormat);
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-    config.setIniCodec("UTF-8"); //Windows-1251
-#endif
-
-    config.beginGroup("modbus");
-    config.setValue("MODBUS_ENABLE", modbus_settings.MODBUS_ENABLE);
-    config.setValue("MODBUS_POLL_TIMER", modbus_settings.MODBUS_POLL_TIMER);
-    config.setValue("MODBUS_ADDRESS", modbus_settings.MODBUS_ADDRESS);
-    config.setValue("MODBUS_TYPE", modbus_settings.MODBUS_TYPE);
-    config.setValue("MODBUS_IP", modbus_settings.MODBUS_IP);
-    config.setValue("MODBUS_PORT", modbus_settings.MODBUS_PORT);
-    config.setValue("MODBUS_SERIAL_PORT", modbus_settings.MODBUS_SERIAL_PORT);
-    config.setValue("MODBUS_BAUDRATE", modbus_settings.MODBUS_BAUDRATE);
-    config.setValue("MODBUS_DATA_BITS", modbus_settings.MODBUS_DATA_BITS);
-    config.setValue("MODBUS_STOP_BITS", modbus_settings.MODBUS_STOP_BITS);
-    config.setValue("MODBUS_PARITY", modbus_settings.MODBUS_PARITY);
-    config.setValue("MODBUS_FORMAT", modbus_settings.MODBUS_FORMAT);
-    config.endGroup();
+    auto config = CoreConfig::createConfigSettings();
+    config->beginGroup("modbus");
+    config->setValue("MODBUS_ENABLE", modbus_settings.MODBUS_ENABLE);
+    config->setValue("MODBUS_POLL_TIMER", modbus_settings.MODBUS_POLL_TIMER);
+    config->setValue("MODBUS_ADDRESS", modbus_settings.MODBUS_ADDRESS);
+    config->setValue("MODBUS_TYPE", modbus_settings.MODBUS_TYPE);
+    config->setValue("MODBUS_IP", modbus_settings.MODBUS_IP);
+    config->setValue("MODBUS_PORT", modbus_settings.MODBUS_PORT);
+    config->setValue("MODBUS_SERIAL_PORT", modbus_settings.MODBUS_SERIAL_PORT);
+    config->setValue("MODBUS_BAUDRATE", modbus_settings.MODBUS_BAUDRATE);
+    config->setValue("MODBUS_DATA_BITS", modbus_settings.MODBUS_DATA_BITS);
+    config->setValue("MODBUS_STOP_BITS", modbus_settings.MODBUS_STOP_BITS);
+    config->setValue("MODBUS_PARITY", modbus_settings.MODBUS_PARITY);
+    config->setValue("MODBUS_FORMAT", modbus_settings.MODBUS_FORMAT);
+    config->endGroup();
+    config->sync();
 
     return modbus_settings;
 }

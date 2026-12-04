@@ -30,22 +30,46 @@ void delegate_selection_paint(QPainter *painter,
     }
 }
 
-void center_dialog_mainwindow(QDialog* dialog) {
-    // Подгоняем размер диалога под содержимое
-    dialog->adjustSize();
-    // Находим экран, на котором находится центр главного окна
-    QWidget* mainWindow = qApp->activeWindow();
-    if (mainWindow) {
-        QPoint mainCenter = mainWindow->geometry().center();
-        QScreen* screen = QGuiApplication::screenAt(mainCenter);
-        if (!screen)
-            screen = QGuiApplication::primaryScreen();
-        // Вычисляем позицию, чтобы диалог оказался по центру этого экрана
-        QRect screenRect = screen->geometry();
-        QPoint dialogCenter = dialog->rect().center();
-        QPoint newTopLeft = screenRect.center() - dialogCenter;
-        dialog->move(newTopLeft);
+void centerOnActiveWindowScreen(QWidget* widget)
+{
+    if (!widget)
+        return;
+
+    widget->adjustSize();
+
+    QScreen* screen = nullptr;
+    QWidget* refWindow = widget->parentWidget() ? widget->parentWidget()->window() : QApplication::activeWindow();
+    if (!refWindow) {
+        // Fallback: берём первое видимое окно верхнего уровня (MainWindow)
+        for (QWidget* w : QApplication::topLevelWidgets()) {
+            if (w != widget && w->isVisible()) {
+                refWindow = w;
+                break;
+            }
+        }
     }
+
+    if (refWindow) {
+        screen = QGuiApplication::screenAt(refWindow->frameGeometry().center());
+    }
+    if (!screen) {
+        screen = QGuiApplication::primaryScreen();
+    }
+    if (!screen)
+        return;
+
+    const QRect screenRect = screen->availableGeometry();
+    const QSize size = widget->frameGeometry().isEmpty() ? widget->size() : widget->frameGeometry().size();
+    const QPoint topLeft(
+        screenRect.center().x() - size.width() / 2,
+        screenRect.center().y() - size.height() / 2
+        );
+    widget->move(topLeft);
+}
+
+void center_dialog_mainwindow(QDialog* dialog)
+{
+    centerOnActiveWindowScreen(dialog);
 }
 
 void center_dialog(QDialog* dialog) {
@@ -75,3 +99,4 @@ void center_dialog(QDialog* dialog) {
             );
     }
 }
+
