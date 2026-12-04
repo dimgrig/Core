@@ -39,7 +39,8 @@ BaseEditTableView::BaseEditTableView(QWidget *parent)
     // //connect(CtrlS, &QShortcut::activated, this, &BaseEditTableView::slotSave);
     this->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &BaseEditTableView::customContextMenuRequested,
-            this, &BaseEditTableView::slotCustomMenuRequested);
+            this, &BaseEditTableView::slotCustomMenuRequested,
+            Qt::UniqueConnection);
 }
 
 BaseEditTableView::~BaseEditTableView() = default;

@@ -300,7 +300,7 @@ void ModbusClient::on_connect() {
         emit host_connecting();
         emit on_connecting();
 
-        modbusDevice->setTimeout(1000);
+        modbusDevice->setTimeout(300);
         modbusDevice->setNumberOfRetries(0);
         if (!modbusDevice->connectDevice()) {
             qCDebug(logDebug) << tr("ModbusClient Connect failed: ") + modbusDevice->errorString();
@@ -424,6 +424,12 @@ void ModbusClient::onModbusErrorOccurred(QModbusDevice::Error error) {
 
     if (error == QModbusDevice::NoError) {
         _consecutiveErrorCount = 0;
+        return;
+    }
+
+    // Таймаут или исключение Modbus от конкретного slave-адреса на общей шине RS-485
+    // не означают обрыв физического порта — не разрываем соединение для остальных устройств!
+    if (error == QModbusDevice::TimeoutError || error == QModbusDevice::ProtocolError) {
         return;
     }
 
@@ -768,7 +774,12 @@ void ModbusClient::processNextRequest()
 
             if (req.isPolling) {
                 _pendingPollCount--;
-                if (_pendingPollCount == 0) _pollingCycleActive = false;
+                if (_pendingPollCount == 0) {
+                    _pollingCycleActive = false;
+                    // qCDebug(logDebug) << "ModbusClient: polling cycle finished for port"
+                    //                   << _modbus_settings.MODBUS_SERIAL_PORT
+                    //                   << "groups:" << _pollingGroups.size();
+                }
             }
 
             processNextRequest();

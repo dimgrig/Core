@@ -86,12 +86,16 @@ public:
     };
 
     enum Error {
-        NoError = 0,
+        NoError,
         ReadError,
         WriteError,
         ConnectionError,
+        ConfigurationError,
+        TimeoutError,
         ProtocolError,
-        UnknownError
+        ReplyAbortedError,
+        UnknownError,
+        InvalidResponseError
     };
 
     enum ConnectionParameter {
