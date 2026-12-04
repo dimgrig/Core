@@ -13,6 +13,8 @@
 #include "Categories.h"
 #include "JournalAccess.h"
 
+#include "functions_widgets.h"
+
 User_singleton& User_singleton::instance() {
     static User_singleton inst;
     return inst;
@@ -330,6 +332,12 @@ void Users::onClearDefault()
                                            .arg(auth_user.user.name));
                            }
                        });
+}
+
+void Users::showEvent(QShowEvent *event)
+{
+    QDialog::showEvent(event); // или QWidget::showEvent(event), если наследуется от QWidget
+    centerOnActiveWindowScreen(this);
 }
 
 void Users::load() {

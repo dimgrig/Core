@@ -13,6 +13,7 @@
 
 #include "Categories.h"
 #include "JournalAccess.h"
+#include "functions_widgets.h"
 
 Auth::Auth(IUserRoleManager* roleManager, QWidget *parent) :
     QDialog(parent),
@@ -48,10 +49,6 @@ Auth::Auth(IUserRoleManager* roleManager, QWidget *parent) :
     QRect desktopRect = QApplication::desktop()->availableGeometry(this);
   #endif
 #endif
-
-    QPoint center = desktopRect.center();
-
-    move(center.x() - width() * 0.5, center.y() - height() * 0.5);
 }
 
 Auth::~Auth() {
@@ -170,6 +167,12 @@ void Auth::onAuthFailed() {
                 QString("Неудачная попытка авторизации с логином \"%1\"")
                     .arg(this->ui->le_name->text()));
     }
+}
+
+void Auth::showEvent(QShowEvent *event)
+{
+    QDialog::showEvent(event);
+    centerOnActiveWindowScreen(this);
 }
 
 void Auth::exit() {

@@ -2,6 +2,7 @@
 #include "ui_about.h"
 
 #include "IconManager.h"
+#include "functions_widgets.h"
 
 AboutPanel::AboutPanel(QWidget *parent,
                        QPixmap organization_pixmap,
@@ -42,8 +43,9 @@ void AboutPanel::read_settings() {
     this->ui->pte_VERSION->setPlainText(_version);
 }
 
-void AboutPanel::showEvent(QShowEvent *event) {
+void AboutPanel::showEvent(QShowEvent *event)
+{
     this->read_settings();
-
     QWidget::showEvent(event);
+    centerOnActiveWindowScreen(this);
 }

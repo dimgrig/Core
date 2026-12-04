@@ -40,6 +40,8 @@ private slots:
     void on_shake();
     void onAuthOk();
     void onAuthFailed();
+protected:
+    void showEvent(QShowEvent *event) override;
 private:
     Ui::Auth *ui;
 

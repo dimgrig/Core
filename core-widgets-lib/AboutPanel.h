@@ -23,8 +23,9 @@ public slots:
     void read_settings();
 private slots:
 
+protected:
+    void showEvent(QShowEvent *event) override;
 private:
-    void showEvent(QShowEvent *event);
 
     Ui::fabout *ui;
 

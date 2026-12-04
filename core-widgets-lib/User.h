@@ -143,6 +143,8 @@ private slots:
 
     void onSetDefault();
     void onClearDefault();
+protected:
+    void showEvent(QShowEvent *event) override;
 private:
     Ui::Users *ui;
 
