@@ -59,17 +59,17 @@ public slots:
     void on_connect() override;
     void disconnectFromHost() override;
 
-    void sendSingleRequest(int serverAddress, QModbusDataUnit mdu);
+    virtual void sendSingleRequest(int serverAddress, QModbusDataUnit mdu);
 
-    void on_read(int serverAddress, QModbusDataUnit mdu);
-    void on_write(int serverAddress, QModbusDataUnit mdu);
-    void on_read(int serverAddress, QModbusDataUnit::RegisterType type, int startAddress, quint16 numberOfEntries);
-    void on_write(int serverAddress, QModbusDataUnit::RegisterType type, int startAddress, quint16 numberOfEntries);
+    virtual void on_read(int serverAddress, QModbusDataUnit mdu);
+    virtual void on_write(int serverAddress, QModbusDataUnit mdu);
+    virtual void on_read(int serverAddress, QModbusDataUnit::RegisterType type, int startAddress, quint16 numberOfEntries);
+    virtual void on_write(int serverAddress, QModbusDataUnit::RegisterType type, int startAddress, quint16 numberOfEntries);
 
-    void setRegister(int serverAddress, const QString &reg_name, double value);
-    void setRegisterString(int serverAddress, const QString &reg_name, const QString &value);
+    virtual void setRegister(int serverAddress, const QString &reg_name, double value);
+    virtual void setRegisterString(int serverAddress, const QString &reg_name, const QString &value);
 
-    void writeMultipleRegisters(int serverAddress, int startAddress, const QVector<quint16>& values);
+    virtual void writeMultipleRegisters(int serverAddress, int startAddress, const QVector<quint16>& values);
 
     QModbusDataUnit getLastReadUnit() const {return _lastReadUnit;};
     QModbusDataUnit getLastWriteUnit()  const {return _lastWriteUnit;};
