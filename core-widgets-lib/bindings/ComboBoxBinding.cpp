@@ -86,7 +86,7 @@ void ComboBoxBinding::updateFromRegister(const QVector<quint16>& data)
 
         // Проверяем, что в комбобоксе достаточно элементов
         if (m_comboBox->count() < 2) {
-            qWarning() << "ComboBoxBinding: Not enough items in comboBox for bit mode";
+            qCDebug(logWarning()) << "ComboBoxBinding: Not enough items in comboBox for bit mode";
             return;
         }
     } else if (m_useValueMap) {

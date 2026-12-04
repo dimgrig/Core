@@ -1,5 +1,8 @@
 #include "TestSmtpClient.h"
+
 #include <QTemporaryFile>
+
+#include <core-lib/Logger.h>
 
 void TestSmtpClient::initTestCase() {
     _server = new QTcpServer(this);
@@ -28,7 +31,7 @@ quint16 TestSmtpClient::startMockSmtpServer(bool requireAuth) {
     _server->disconnect(this);
 
     if (!_server->listen(QHostAddress::LocalHost, 0)) {
-        qWarning() << "Failed to listen:" << _server->errorString();
+        qCDebug(logWarning()) << "Failed to listen:" << _server->errorString();
         return 0;
     }
 

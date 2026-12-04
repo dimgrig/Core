@@ -4,6 +4,8 @@
 #include <QtSvg/QtSvg>
 #include <QtSvg/QSvgRenderer>
 
+#include <core-lib/Logger.h>
+
 QTemporaryFile *tempIconFile = nullptr;
 
 namespace {
@@ -131,7 +133,7 @@ QPixmap IconManager::getPixmap(const QString& path, const QSize& size) {
     if (pixmap.isNull()) {
         // Без QGuiApplication QPixmap создавать нельзя — вернуть пустой.
         if (!qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
-            qWarning() << "IconManager: QGuiApplication not available, cannot create placeholder for" << path;
+            qCDebug(logWarning()) << "IconManager: QGuiApplication not available, cannot create placeholder for" << path;
             return QPixmap();
         }
         pixmap = QPixmap(size.isValid() ? size : QSize(512, 512));
@@ -278,7 +280,7 @@ QSize IconManager::defaultIconSize() {
 //     // Если используете QtSvg, можно настроить кэш рендерера
 // #ifdef QT_SVG_LIB
 //     QSvgRenderer::setCacheSize(size * 1024); // размер в KB
-//     qDebug() << "SVG renderer cache set to" << size << "KB";
+//     qCDebug(logDebug) << "SVG renderer cache set to" << size << "KB";
 // #endif
 // }
 

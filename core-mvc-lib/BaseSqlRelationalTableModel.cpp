@@ -336,7 +336,7 @@ QString BaseSqlRelationalTableModel::buildTimestampCondition(const QString& fiel
         // Неизвестный формат – логируем и игнорируем
         start = QDateTime();
         end = QDateTime();
-        qWarning() << "Unknown timestamp filter format:" << filterExpr;
+        qCDebug(logWarning()) << "Unknown timestamp filter format:" << filterExpr;
         return QString();
     }
 
@@ -414,7 +414,7 @@ int BaseSqlRelationalTableModel::cleanUpOldEntriesAsync(
     countQuery.prepare(QString("SELECT COUNT(*) FROM %1 WHERE %2 < :threshold").arg(table).arg(timestampField));
     countQuery.bindValue(":threshold", threshold);
     if (!countQuery.exec() || !countQuery.next()) {
-        qWarning() << "Count query failed:" << countQuery.lastError().text();
+        qCDebug(logWarning()) << "Count query failed:" << countQuery.lastError().text();
         return -1;
     }
     int total = countQuery.value(0).toInt();
@@ -429,7 +429,7 @@ int BaseSqlRelationalTableModel::cleanUpOldEntriesAsync(
         deleteQuery.prepare(QString("DELETE FROM %1 WHERE %2 < :threshold").arg(table).arg(timestampField));
         deleteQuery.bindValue(":threshold", threshold);
         if (!deleteQuery.exec()) {
-            qWarning() << "Single delete failed:" << deleteQuery.lastError().text();
+            qCDebug(logWarning()) << "Single delete failed:" << deleteQuery.lastError().text();
             return -1;
         }
         if (progressCallback) {
@@ -453,7 +453,7 @@ int BaseSqlRelationalTableModel::cleanUpOldEntriesAsync(
         deleteQuery.prepare(queryStr);
         deleteQuery.bindValue(":threshold", threshold);
         if (!deleteQuery.exec()) {
-            qWarning() << "Batch delete failed:" << deleteQuery.lastError().text();
+            qCDebug(logWarning()) << "Batch delete failed:" << deleteQuery.lastError().text();
             success = false;
             break;
         }

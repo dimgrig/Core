@@ -22,7 +22,7 @@ void parse_float_array(QByteArray &ba, QVector<double> &res_v) {
                         block_length = block_length + ((size_t)(((*it) - '0') * std::pow(10, shift)));
                         --shift;
                     }
-                    //qDebug(logDebug) << "block_length" << block_length;
+                    //qCDebug(logDebug) << "block_length" << block_length;
                     if (ba.size() > (int)(block_length + block_length_shift + digit_size)) {
                         //int j = 0;
                         for (auto it = ba.begin() + block_length_shift + digit_size;

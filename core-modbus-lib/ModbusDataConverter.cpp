@@ -1,7 +1,8 @@
 #include "ModbusDataConverter.h"
 #include "modbus_functions.h"
 #include <QByteArray>
-#include <QDebug>
+
+#include <core-lib/Logger.h>
 
 #define ENABLE_CONVERTION
 
@@ -164,7 +165,7 @@ QVector<quint16> ModbusDataConverter::variantToRegisters(const QVariant& value,
             if (_value.canConvert<QVector<quint16>>()) {
                 result = _value.value<QVector<quint16>>();
             } else {
-                qWarning() << "ModbusDataConverter: unknown type" << dataType;
+                qCDebug(logWarning()) << "ModbusDataConverter: unknown type" << dataType;
             }
         }
     }

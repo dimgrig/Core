@@ -3,7 +3,6 @@
 
 #include <QCoreApplication>
 #include <QQueue>
-#include <QDebug>
 #include <iostream>
 
 #include "core-utils-lib-global.h"

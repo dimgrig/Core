@@ -1,6 +1,5 @@
 #include "StatsManager.h"
 #include "CustomPlotBase.h"
-#include <QDebug>
 #include <cmath>
 
 StatsManager::StatsManager(CustomPlotBase *plot)

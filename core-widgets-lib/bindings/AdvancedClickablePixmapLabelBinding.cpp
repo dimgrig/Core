@@ -19,14 +19,14 @@ AdvancedClickablePixmapLabelBinding::AdvancedClickablePixmapLabelBinding(QLabel*
 void AdvancedClickablePixmapLabelBinding::invertBit()
 {
     if (!m_useBit || m_bitPosition < 0 || m_bitPosition > 15 || !m_bindingManager) {
-        //qWarning() << "AdvancedClickablePixmapLabelBinding: Cannot invert bit - invalid parameters";
+        //qCDebug(logWarning()) << "AdvancedClickablePixmapLabelBinding: Cannot invert bit - invalid parameters";
         return;
     }
 
     // Получаем текущее значение из кэша менеджера
     QVector<quint16> currentData = m_bindingManager->getRegisterCache(registerName());
     if (currentData.isEmpty()) {
-        //qWarning() << "AdvancedClickablePixmapLabelBinding: No cached data for register" << registerName();
+        //qCDebug(logWarning()) << "AdvancedClickablePixmapLabelBinding: No cached data for register" << registerName();
         return;
     }
 

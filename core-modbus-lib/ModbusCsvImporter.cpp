@@ -4,7 +4,6 @@
 #include <QFileInfo>
 #include <QTextStream>
 #include <QStringList>
-#include <QDebug>
 
 #include "ModbusBase.h"
 #include "ModbusDataConverter.h"

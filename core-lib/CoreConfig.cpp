@@ -4,6 +4,8 @@
 #include <QStandardPaths>
 #include <QDir>
 
+#include <core-lib/Logger.h>
+
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
@@ -43,13 +45,13 @@ static bool copyDirectoryRecursively(const QString &srcDir, const QString &dstDi
 {
     QDir src(srcDir);
     if (!src.exists()) {
-        qWarning() << "Source directory does not exist:" << srcDir;
+        qCDebug(logWarning()) << "Source directory does not exist:" << srcDir;
         return false;
     }
 
     QDir dst(dstDir);
     if (!dst.exists() && !dst.mkpath(".")) {
-        qWarning() << "Cannot create destination directory:" << dstDir;
+        qCDebug(logWarning()) << "Cannot create destination directory:" << dstDir;
         return false;
     }
 
@@ -65,7 +67,7 @@ static bool copyDirectoryRecursively(const QString &srcDir, const QString &dstDi
             }
         } else {
             if (!QFile::copy(srcPath, dstPath)) {
-                qWarning() << "Failed to copy file:" << srcPath << "to" << dstPath;
+                qCDebug(logWarning()) << "Failed to copy file:" << srcPath << "to" << dstPath;
                 success = false;
             }
         }
@@ -176,14 +178,14 @@ void CoreConfig::initializeDefaultFiles(const QString &sourceDir)
 
     if (QFile::exists(docrootSrc) && !QFile::exists(docrootDst)) {
         if (!copyDirectoryRecursively(docrootSrc, docrootDst)) {
-            //qWarning() << "Failed to copy docroot from" << docrootSrc << "to" << docrootDst;
+            //qCDebug(logWarning()) << "Failed to copy docroot from" << docrootSrc << "to" << docrootDst;
         } else {
-            //qDebug() << "docroot copied successfully to" << docrootDst;
+            //qCDebug(logDebug) << "docroot copied successfully to" << docrootDst;
         }
     } else if (!QFile::exists(docrootSrc)) {
-        //qDebug() << "docroot source not found, skipping copy";
+        //qCDebug(logDebug) << "docroot source not found, skipping copy";
     } else {
-        //qDebug() << "docroot already exists at" << docrootDst << ", skipping copy";
+        //qCDebug(logDebug) << "docroot already exists at" << docrootDst << ", skipping copy";
     }
 }
 

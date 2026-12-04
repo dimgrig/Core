@@ -125,7 +125,7 @@ void ClickablePixmapLabelBinding::processClick()
 void ClickablePixmapLabelBinding::invertBit()
 {
     if (!m_useBit || m_bitPosition < 0 || m_bitPosition > 15) {
-        qWarning() << "ClickablePixmapLabelBinding: Cannot invert bit - invalid bit position";
+        qCDebug(logWarning()) << "ClickablePixmapLabelBinding: Cannot invert bit - invalid bit position";
         return;
     }
 

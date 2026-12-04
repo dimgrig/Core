@@ -2,7 +2,8 @@
 #include <QFile>
 #include <QTextStream>
 #include <QTimer>
-#include <QDebug>
+
+#include <core-lib/Logger.h>
 #include <core-io-lib/SmtpClient.h>
 
 //cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCORE_SDK_ROOT=/home/dima/.local/core/qt6/latest/
@@ -38,9 +39,9 @@ int main(int argc, char *argv[])
             out << "Отправлено из test-smtp программы.\n";
             out << "Время: " << QDateTime::currentDateTime().toString() << "\n";
             file.close();
-            qDebug() << "Создан файл:" << attachmentPath;
+            qCDebug(logDebug) << "Создан файл:" << attachmentPath;
         } else {
-            qCritical() << "Не удалось создать файл:" << file.errorString();
+            qCDebug(logCritical()) << "Не удалось создать файл:" << file.errorString();
             return 1;
         }
     }
@@ -51,18 +52,18 @@ int main(int argc, char *argv[])
     
     // ── Подключаем сигналы ──────────────────────────────────────────
     QObject::connect(&client, &SmtpClient::mailSent, [](const QString &to) {
-        qDebug() << "✓ Письмо успешно отправлено:" << to;
+        qCDebug(logDebug) << "✓ Письмо успешно отправлено:" << to;
         QCoreApplication::quit();
     });
     
     QObject::connect(&client, &SmtpClient::mailFailed, [](const QString &to, const QString &error) {
-        qCritical() << "✗ Ошибка отправки письма:" << to;
-        qCritical() << "  Причина:" << error;
+        qCDebug(logCritical()) << "✗ Ошибка отправки письма:" << to;
+        qCDebug(logCritical()) << "  Причина:" << error;
         QCoreApplication::exit(1);
     });
     
     QObject::connect(&client, &SmtpClient::stateChanged, [](const QString &state) {
-        qDebug() << "Состояние:" << state;
+        qCDebug(logDebug) << "Состояние:" << state;
     });
     
     // ── Формируем письмо ────────────────────────────────────────────
@@ -73,12 +74,12 @@ int main(int argc, char *argv[])
     message.attachments = {attachmentPath};
     
     // ── Отправляем ──────────────────────────────────────────────────
-    qDebug() << "Отправка письма...";
+    qCDebug(logDebug) << "Отправка письма...";
     client.sendMail(message);
     
     // Таймаут на весь процесс (60 секунд)
     QTimer::singleShot(60000, &app, [&app]() {
-        qCritical() << "Таймаут: письмо не отправлено за 60 секунд";
+        qCDebug(logCritical()) << "Таймаут: письмо не отправлено за 60 секунд";
         app.exit(2);
     });
     

@@ -46,24 +46,3 @@ QString get_string_value_from_json(QString key, QByteArray json) {
 
     return res;
 }
-
-//    // get the response object
-//    QJsonValue response = rootObject.value("response");
-//    QJsonObject responseObj = response.toObject();
-
-    // print out the list of keys ("count")
-//    QStringList keys = requestObject.keys();
-//    qCDebug(logDebug()) << "requestObject.keys()" << keys;
-
-//    // print the value of the key "count")
-//    qDebug() << responseObj.value("count");
-
-//    // get the array of items
-//    QJsonValue itemArrayValue = responseObj.value("items");
-
-//    // check we have an array
-//    if(itemArrayValue.isArray())
-//    {
-//        // get the array as a JsonArray
-//        QJsonArray itemArray = itemArrayValue.toArray();
-//    }

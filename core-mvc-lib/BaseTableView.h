@@ -12,7 +12,6 @@
 #include <QStandardItem>
 #include <QMenu>
 #include <QAction>
-#include <QDebug>
 #include <QTimer>
 
 #include "core-mvc-lib-global.h"
