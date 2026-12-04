@@ -139,6 +139,11 @@ QString CoreConfig::databaseFile() {
 // Реализация:
 void CoreConfig::initializeDefaultFiles(const QString &sourceDir)
 {
+#ifdef Q_OS_WASM
+    Q_UNUSED(sourceDir);
+    return;
+#endif
+
     auto copyIfMissing = [&](const QString &fileName) {
         QString dest = userDataDir() ;
         if (dest == "") {
