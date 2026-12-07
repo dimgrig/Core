@@ -40,6 +40,7 @@ target_sources(core-widgets-lib PRIVATE
     MenuCornerWidget.cpp
     MessageBox.cpp
     MockUserRoleManager.cpp
+    ModbusRegistersViewWidget.cpp
     ModbusSettingsUI.cpp
     MultiSelectWidget.cpp
     RotatedLabel.cpp
@@ -86,6 +87,7 @@ target_sources(core-widgets-lib PRIVATE
     MenuCornerWidget.h
     MessageBox.h
     MockUserRoleManager.h
+    ModbusRegistersViewWidget.h
     ModbusSettingsUI.h
     MultiSelectWidget.h
     RotatedLabel.h
