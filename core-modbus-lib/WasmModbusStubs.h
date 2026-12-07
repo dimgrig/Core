@@ -15,11 +15,11 @@
 class QModbusDataUnit {
 public:
     enum RegisterType {
-        Invalid = -1,
-        DiscreteInputs = 0,
-        Coils = 1,
-        InputRegisters = 2,
-        HoldingRegisters = 3
+        Invalid = 0,
+        DiscreteInputs = 1,
+        Coils = 2,
+        InputRegisters = 3,
+        HoldingRegisters = 4
     };
 
     QModbusDataUnit() : m_registerType(Invalid), m_startAddress(0), m_valueCount(0), m_exceptionCode(0) {}
@@ -78,13 +78,6 @@ typedef QMap<QModbusDataUnit::RegisterType, QModbusDataUnit> QModbusDataUnitMap;
 class QModbusDevice : public QObject {
     Q_OBJECT
 public:
-    enum State {
-        UnconnectedState = 0,
-        ConnectingState,
-        ConnectedState,
-        ClosingState
-    };
-
     enum Error {
         NoError,
         ReadError,
@@ -98,14 +91,21 @@ public:
         InvalidResponseError
     };
 
+    enum State {
+        UnconnectedState,
+        ConnectingState,
+        ConnectedState,
+        ClosingState
+    };
+
     enum ConnectionParameter {
         SerialPortNameParameter,
+        SerialParityParameter,
         SerialBaudRateParameter,
         SerialDataBitsParameter,
         SerialStopBitsParameter,
-        SerialParityParameter,
-        NetworkAddressParameter,
-        NetworkPortParameter
+        NetworkPortParameter,
+        NetworkAddressParameter
     };
 
     QModbusDevice(QObject *parent = nullptr) : QObject(parent), m_state(UnconnectedState) {}
