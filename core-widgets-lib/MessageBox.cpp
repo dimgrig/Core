@@ -10,15 +10,16 @@ MessageBox::MessageBox(QWidget *parent) :
 
 }
 
-void MessageBox::showEvent(QShowEvent * event) {
-    QTimer::singleShot(_delay, [=](){
+void MessageBox::showEvent(QShowEvent *event)
+{
+    QMessageBox::showEvent(event);
+
+    QTimer::singleShot(_delay, this, [this]() {
         _informative_text = this->informativeText();
         if (_close != 0) {
-            this->setInformativeText(_informative_text + " (" + QString::number((unsigned int)(_close / 1000)) + ")");
+            this->setInformativeText(_informative_text + " (" + QString::number(static_cast<unsigned int>(_close / 1000)) + ")");
             this->startTimer(1000);
         }
-
-        QMessageBox::showEvent(event);
     });
 }
 

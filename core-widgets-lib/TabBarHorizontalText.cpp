@@ -68,6 +68,15 @@ void TabBarHorizontalText::setElideMode(Qt::TextElideMode mode) {
     }
 }
 
+void TabBarHorizontalText::setIconPosition(IconPosition pos) {
+    if (m_iconPosition != pos) {
+        m_iconPosition = pos;
+        clearSizeCache();
+        updateGeometry();
+        update();
+    }
+}
+
 QStringList TabBarHorizontalText::splitTextIntoLines(const QString &text, int maxWidth) const {
     QStringList lines;
 
@@ -178,34 +187,36 @@ QSize TabBarHorizontalText::tabSizeHint(int index) const {
     QIcon icon = tabIcon(index);
     QFontMetrics fm(font());
 
-    // Разбиваем текст на строки
     QStringList lines = text.split('\n', Qt::SkipEmptyParts);
     if (lines.isEmpty()) lines << "";
 
-    // Находим максимальную ширину строки
     int maxLineWidth = 0;
     for (const QString &line : lines) {
-        int lineWidth = fm.horizontalAdvance(line);
-        maxLineWidth = qMax(maxLineWidth, lineWidth);
+        maxLineWidth = qMax(maxLineWidth, fm.horizontalAdvance(line));
     }
 
-    // Учитываем отступы и иконку
-    int totalWidth = maxLineWidth + 2 * m_padding;
-    if (!icon.isNull()) {
-        totalWidth += iconSize().width() + m_iconTextSpacing;
-    }
-    totalWidth = qMin(totalWidth, m_maxTabWidth);
-
-    // Рассчитываем высоту
     int lineHeight = fm.height();
     int textHeight = lines.size() * (lineHeight + m_lineSpacing);
     if (!lines.isEmpty()) textHeight -= m_lineSpacing;
 
-    int totalHeight = textHeight + 2 * m_padding;
-    if (!icon.isNull()) {
-        totalHeight += iconSize().height() + m_iconTextSpacing;
+    const bool hasIcon = !icon.isNull();
+    const bool isHorizontalIcon = (m_iconPosition == IconLeft || m_iconPosition == IconRight);
+
+    int totalWidth = maxLineWidth + 2 * m_padding;
+    int contentHeight = textHeight;
+
+    if (hasIcon) {
+        if (isHorizontalIcon) {
+            totalWidth += iconSize().width() + m_iconTextSpacing;
+            contentHeight = qMax(textHeight, iconSize().height());
+        } else {
+            totalWidth = qMax(totalWidth, iconSize().width() + 2 * m_padding);
+            contentHeight = textHeight + iconSize().height() + m_iconTextSpacing;
+        }
     }
-    totalHeight = qMax(totalHeight, m_minTabHeight);
+
+    totalWidth = qMin(totalWidth, m_maxTabWidth);
+    int totalHeight = qMax(contentHeight + 2 * m_padding, m_minTabHeight);
 
     return QSize(totalWidth, totalHeight);
 }
@@ -228,82 +239,81 @@ void TabBarHorizontalText::paintEvent(QPaintEvent *event) {
         opt.icon = QIcon();
         opt.text = QString();
 
-        // Рисуем фон таба
         p.drawControl(QStyle::CE_TabBarTab, opt);
 
-        // Получаем прямоугольник таба
         QRect tabRect = this->tabRect(index);
-
-        // Область для содержимого (с отступами)
         QRect contentRect = tabRect.adjusted(m_padding, m_padding, -m_padding, -m_padding);
 
-        // Разбиваем текст на строки
         QStringList lines = originalText.split('\n', Qt::SkipEmptyParts);
         if (lines.isEmpty()) lines << "";
 
+        QRect textRect = contentRect;
+        Qt::Alignment textAlign = Qt::AlignHCenter | Qt::AlignTop;
+
         if (!originalIcon.isNull()) {
-            // Рисуем иконку
-            QSize iconSize = this->iconSize();
-            int iconX = contentRect.left() + (contentRect.width() - iconSize.width()) / 2;
-            int iconY = contentRect.top();
-            QRect iconRect(iconX, iconY, iconSize.width(), iconSize.height());
+            QSize iconSz = this->iconSize();
+            QRect iconRect;
+
+            switch (m_iconPosition) {
+            case IconLeft: {
+                int iconX = contentRect.left();
+                int iconY = contentRect.top() + (contentRect.height() - iconSz.height()) / 2;
+                iconRect = QRect(iconX, iconY, iconSz.width(), iconSz.height());
+                textRect.setLeft(iconRect.right() + m_iconTextSpacing);
+                textAlign = Qt::AlignLeft | Qt::AlignTop;
+                break;
+            }
+            case IconRight: {
+                int iconX = contentRect.right() - iconSz.width() + 1;
+                int iconY = contentRect.top() + (contentRect.height() - iconSz.height()) / 2;
+                iconRect = QRect(iconX, iconY, iconSz.width(), iconSz.height());
+                textRect.setRight(iconRect.left() - m_iconTextSpacing);
+                textAlign = Qt::AlignLeft | Qt::AlignTop;
+                break;
+            }
+            case IconBottom: {
+                int iconX = contentRect.left() + (contentRect.width() - iconSz.width()) / 2;
+                int iconY = contentRect.bottom() - iconSz.height() + 1;
+                iconRect = QRect(iconX, iconY, iconSz.width(), iconSz.height());
+                textRect.setBottom(iconRect.top() - m_iconTextSpacing);
+                textAlign = Qt::AlignHCenter | Qt::AlignTop;
+                break;
+            }
+            case IconTop:
+            default: {
+                int iconX = contentRect.left() + (contentRect.width() - iconSz.width()) / 2;
+                int iconY = contentRect.top();
+                iconRect = QRect(iconX, iconY, iconSz.width(), iconSz.height());
+                textRect.setTop(iconRect.bottom() + m_iconTextSpacing);
+                textAlign = Qt::AlignHCenter | Qt::AlignTop;
+                break;
+            }
+            }
+
             originalIcon.paint(&p, iconRect, Qt::AlignCenter);
+        }
 
-            // Область для текста под иконкой
-            QRect textRect = contentRect;
-            textRect.setTop(iconRect.bottom() + m_iconTextSpacing);
+        int lineHeight = fm.height();
+        int totalTextHeight = lines.size() * (lineHeight + m_lineSpacing);
+        if (!lines.isEmpty()) totalTextHeight -= m_lineSpacing;
 
-            // Рассчитываем высоту текста
-            int lineHeight = fm.height();
-            int totalTextHeight = lines.size() * (lineHeight + m_lineSpacing);
-            if (!lines.isEmpty()) totalTextHeight -= m_lineSpacing;
+        int textY = textRect.top();
+        if (totalTextHeight < textRect.height()) {
+            textY += (textRect.height() - totalTextHeight) / 2;
+        }
 
-            // Центрируем текст вертикально
-            int textY = textRect.top();
-            if (totalTextHeight < textRect.height()) {
-                textY += (textRect.height() - totalTextHeight) / 2;
+        for (int i = 0; i < lines.size(); i++) {
+            QString line = lines[i];
+            if (fm.horizontalAdvance(line) > textRect.width()) {
+                line = fm.elidedText(line, m_elideMode, textRect.width());
             }
 
-            // Рисуем каждую строку
-            for (int i = 0; i < lines.size(); i++) {
-                QString line = lines[i];
-                if (fm.horizontalAdvance(line) > textRect.width()) {
-                    line = fm.elidedText(line, Qt::ElideRight, textRect.width());
-                }
+            QRect lineRect(textRect.left(),
+                           textY + i * (lineHeight + m_lineSpacing),
+                           textRect.width(),
+                           lineHeight);
 
-                QRect lineRect(textRect.left(),
-                               textY + i * (lineHeight + m_lineSpacing),
-                               textRect.width(),
-                               lineHeight);
-
-                p.drawText(lineRect, Qt::AlignHCenter | Qt::AlignTop, line);
-            }
-        } else {
-            // Только текст
-            int lineHeight = fm.height();
-            int totalTextHeight = lines.size() * (lineHeight + m_lineSpacing);
-            if (!lines.isEmpty()) totalTextHeight -= m_lineSpacing;
-
-            // Центрируем текст вертикально
-            int textY = contentRect.top();
-            if (totalTextHeight < contentRect.height()) {
-                textY += (contentRect.height() - totalTextHeight) / 2;
-            }
-
-            // Рисуем каждую строку
-            for (int i = 0; i < lines.size(); i++) {
-                QString line = lines[i];
-                if (fm.horizontalAdvance(line) > contentRect.width()) {
-                    line = fm.elidedText(line, Qt::ElideRight, contentRect.width());
-                }
-
-                QRect lineRect(contentRect.left(),
-                               textY + i * (lineHeight + m_lineSpacing),
-                               contentRect.width(),
-                               lineHeight);
-
-                p.drawText(lineRect, Qt::AlignHCenter | Qt::AlignTop, line);
-            }
+            p.drawText(lineRect, textAlign, line);
         }
     }
 }

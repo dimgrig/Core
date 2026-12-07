@@ -36,6 +36,9 @@ BaseSqlRelationalTableModel::BaseSqlRelationalTableModel(QObject *parent,
 bool BaseSqlRelationalTableModel::save() {
     //Profiler pr2("BaseSqlRelationalTableModel::save()");
     this->database().transaction();
+
+    //qCDebug(logDebug) << "save table=" << tableName() << "conn=" << database().connectionName() << "allConns=" << QSqlDatabase::connectionNames();
+
     if (this->submitAll()) {
         this->database().commit();
         if (_autoReload) {
@@ -56,6 +59,10 @@ bool BaseSqlRelationalTableModel::save() {
         AQP::warning(nullptr, tr("Внимание"), tr("Не удалось сохранить изменения: ") + this->lastError().text(), 0, 10000);
         if (auto* j = JournalAccess::journal())
             j->warning(Category::Database, QString("Не удалось сохранить изменения : %1").arg(this->lastError().text()));
+
+        // qCDebug(logDebug) << "DB error:" << this->lastError().databaseText()
+        //                   << "| Driver error:" << this->lastError().driverText()
+        //                   << "| Native code:" << this->lastError().nativeErrorCode();
     }
 
     return false;

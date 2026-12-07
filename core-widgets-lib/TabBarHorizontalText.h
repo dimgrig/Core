@@ -20,12 +20,23 @@
 class CORE_WIDGETS_LIB_EXPORT TabBarHorizontalText : public QTabBar
 {
     Q_OBJECT
+
+public:
+    enum IconPosition {
+        IconTop,
+        IconLeft,
+        IconRight,
+        IconBottom
+    };
+    Q_ENUM(IconPosition)
+
     Q_PROPERTY(int maxTabWidth READ maxTabWidth WRITE setMaxTabWidth)
     Q_PROPERTY(int padding READ padding WRITE setPadding)
     Q_PROPERTY(int iconTextSpacing READ iconTextSpacing WRITE setIconTextSpacing)
     Q_PROPERTY(int minTabHeight READ minTabHeight WRITE setMinTabHeight)
     Q_PROPERTY(bool wordWrap READ wordWrap WRITE setWordWrap)
     Q_PROPERTY(Qt::TextElideMode elideMode READ elideMode WRITE setElideMode)
+    Q_PROPERTY(IconPosition iconPosition READ iconPosition WRITE setIconPosition)
 
 public:
     explicit TabBarHorizontalText(QWidget* parent = nullptr);
@@ -52,6 +63,9 @@ public:
     Qt::TextElideMode elideMode() const { return m_elideMode; }
     void setElideMode(Qt::TextElideMode mode);
 
+    IconPosition iconPosition() const { return m_iconPosition; }
+    void setIconPosition(IconPosition pos);
+
 protected:
     void tabInserted(int index) override;
     void tabRemoved(int index) override;
@@ -75,6 +89,7 @@ private:
     int m_minTabHeight = 40;
     bool m_wordWrap = true;
     Qt::TextElideMode m_elideMode = Qt::ElideRight;
+    IconPosition m_iconPosition = IconLeft; // или IconTop по умолчанию
     int m_lineSpacing = 2;
 };
 
