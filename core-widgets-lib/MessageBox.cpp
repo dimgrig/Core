@@ -1,8 +1,9 @@
 #include "MessageBox.h"
 
-#include "Logger.h"
-
 #include <QTimer>
+
+#include "Logger.h"
+#include "functions_widgets.h"
 
 MessageBox::MessageBox(QWidget *parent) :
     QMessageBox(parent)
@@ -13,6 +14,8 @@ MessageBox::MessageBox(QWidget *parent) :
 void MessageBox::showEvent(QShowEvent *event)
 {
     QMessageBox::showEvent(event);
+
+    centerOnActiveWindowScreen(this);
 
     QTimer::singleShot(_delay, this, [this]() {
         _informative_text = this->informativeText();

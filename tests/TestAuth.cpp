@@ -73,7 +73,7 @@ void TestAuth::testSetAndGetDefaultUser()
     MockUserRoleManager mock;
     QTemporaryFile tempFile;
     tempFile.open();
-    Users users(&mock, tempFile.fileName().toStdString());
+    Users users(&mock, nullptr, tempFile.fileName().toStdString());
 
     // Добавляем пользователей (не обязательно, но для реализма)
     users.addUser("user1", "Администратор", "pass1");
@@ -110,7 +110,7 @@ void TestAuth::testTryAutoLoginSuccess()
 
     // Создаём временный файл с тестовым пользователем
     MockUserRoleManager mock;
-    Users tempUsers(&mock, CoreConfig::userFile().toStdString());
+    Users tempUsers(&mock, nullptr, CoreConfig::userFile().toStdString());
     tempUsers.addUser("testuser", "Администратор", "correctpass");
     tempUsers.save();  // сохраняем в файл по умолчанию
 
@@ -143,7 +143,7 @@ void TestAuth::testTryAutoLoginWrongPassword()
     QFile::remove(CoreConfig::userFile().toStdString().c_str());
 
     MockUserRoleManager mock;
-    Users tempUsers(&mock, CoreConfig::userFile().toStdString());
+    Users tempUsers(&mock, nullptr, CoreConfig::userFile().toStdString());
     tempUsers.addUser("testuser", "Администратор", "correctpass");
     tempUsers.save();
 
@@ -171,7 +171,7 @@ void TestAuth::testTryAutoLoginDefault()
     QFile::remove(CoreConfig::userFile().toStdString().c_str());
 
     MockUserRoleManager mock;
-    Users tempUsers(&mock, CoreConfig::userFile().toStdString());
+    Users tempUsers(&mock, nullptr, CoreConfig::userFile().toStdString());
     tempUsers.addUser("testuser", "Администратор", "pass");
     tempUsers.save();
 
@@ -191,7 +191,7 @@ void TestAuth::testClearDefaultUser()
     MockUserRoleManager mock;
     QTemporaryFile tempFile;
     tempFile.open();
-    Users users(&mock, tempFile.fileName().toStdString());
+    Users users(&mock, nullptr, tempFile.fileName().toStdString());
 
     users.setDefaultUser("someuser", "somepass");
 
@@ -209,7 +209,7 @@ void TestAuth::testGetUsersExceptDeveloper()
     MockUserRoleManager mock;
     QTemporaryFile tempFile;
     tempFile.open();
-    Users users(&mock, tempFile.fileName().toStdString());
+    Users users(&mock, nullptr, tempFile.fileName().toStdString());
 
     users.addUser("dev", "Разработчик", "p");
     users.addUser("admin", "Администратор", "p");

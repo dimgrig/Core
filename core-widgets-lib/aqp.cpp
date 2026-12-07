@@ -14,6 +14,7 @@
 
 #include "templates.h"
 #include "MessageBox.h"
+#include "functions_widgets.h"
 
 static QHash<QString, QSet<QString> > formatForMimeType;
 
@@ -63,36 +64,26 @@ namespace AQP {
 void information(QWidget *parent, const QString &title,
                  const QString &text, const QString &detailedText)
 {
-//#if QT_VERSION >= 0x040600
-//    QScopedPointer<QMessageBox> messageBox(new QMessageBox(parent));
-//#else
-//    QSharedPointer<QMessageBox> messageBox(new QMessageBox(parent));
-//#endif
-//    //messageBox->setOption(QMessageBox::Option::DontUseNativeDialog, true);
     MessageBox *messageBox = new MessageBox(parent);
     if (parent)
         messageBox->setWindowModality(Qt::NonModal);
-    messageBox->setAttribute(Qt::WA_DeleteOnClose, true);
     messageBox->setWindowTitle(QString("%1 - %2")
-            .arg(QApplication::applicationName()).arg(title));
+                                   .arg(QApplication::applicationName()).arg(title));
     messageBox->setText(text);
     if (!detailedText.isEmpty())
         messageBox->setInformativeText(detailedText);
     messageBox->setIcon(QMessageBox::Information);
     messageBox->addButton(QMessageBox::Ok);
+    QObject::connect(messageBox, &QMessageBox::finished, messageBox, &QObject::deleteLater);
+
     messageBox->show();
 }
 
 void error(QWidget *parent, const QString &title,
            const QString &text, const QString &detailedText)
 {
-#if QT_VERSION >= 0x040600
-    QScopedPointer<MessageBox> messageBox(new MessageBox(parent));
-#else
-    QSharedPointer<MessageBox> messageBox(new MessageBox(parent));
-#endif
+    MessageBox *messageBox = new MessageBox(parent);
     messageBox->setWindowModality(Qt::NonModal);
-    messageBox->setAttribute(Qt::WA_DeleteOnClose, true);
     messageBox->setWindowTitle(QString("%1 - %2")
                                    .arg(QApplication::applicationName()).arg(title));
     messageBox->setText(text);
@@ -100,23 +91,16 @@ void error(QWidget *parent, const QString &title,
         messageBox->setInformativeText(detailedText);
     messageBox->setIcon(QMessageBox::Critical);
     messageBox->addButton(QMessageBox::Ok);
+    QObject::connect(messageBox, &QMessageBox::finished, messageBox, &QObject::deleteLater);
+
     messageBox->show();
 }
 
 void warning(QWidget *parent, const QString &title,
-             const QString &text, const QString &detailedText, int delay, int close) {
-//#if QT_VERSION >= 0x040600
-//    QScopedPointer<MessageBox> messageBox(new MessageBox(parent));
-//#else
-//    QSharedPointer<MessageBox> messageBox(new MessageBox(parent));
-//#endif
-//    if (parent)
-//        messageBox->setWindowModality(Qt::WindowModal);
-//    else
-//        messageBox->setWindowModality(Qt::NonModal);
+             const QString &text, const QString &detailedText, int delay, int close)
+{
     MessageBox *messageBox = new MessageBox(parent);
     messageBox->setWindowModality(Qt::NonModal);
-    messageBox->setAttribute(Qt::WA_DeleteOnClose, true);
     messageBox->setWindowTitle(QString("%1 - %2")
                                    .arg(QApplication::applicationName()).arg(title));
     messageBox->setText(text);
@@ -127,6 +111,8 @@ void warning(QWidget *parent, const QString &title,
 
     messageBox->set_delay(delay);
     messageBox->set_close(close);
+    QObject::connect(messageBox, &QMessageBox::finished, messageBox, &QObject::deleteLater);
+
     messageBox->show();
 }
 
@@ -134,24 +120,21 @@ bool question(QWidget *parent, const QString &title,
               const QString &text, const QString &detailedText,
               const QString &yesText, const QString &noText)
 {
-#if QT_VERSION >= 0x040600
     QScopedPointer<QMessageBox> messageBox(new QMessageBox(parent));
-#else
-    QSharedPointer<QMessageBox> messageBox(new QMessageBox(parent));
-#endif
     if (parent)
         messageBox->setWindowModality(Qt::WindowModal);
     messageBox->setWindowTitle(QString("%1 - %2")
-            .arg(QApplication::applicationName()).arg(title));
+                                   .arg(QApplication::applicationName()).arg(title));
     messageBox->setText(text);
     if (!detailedText.isEmpty())
         messageBox->setInformativeText(detailedText);
     messageBox->setIcon(QMessageBox::Question);
     QAbstractButton *yesButton = messageBox->addButton(yesText,
-            QMessageBox::AcceptRole);
+                                                       QMessageBox::AcceptRole);
     messageBox->addButton(noText, QMessageBox::RejectRole);
     messageBox->setDefaultButton(
-            qobject_cast<QPushButton*>(yesButton));
+        qobject_cast<QPushButton*>(yesButton));
+
     messageBox->exec();
     return messageBox->clickedButton() == yesButton;
 }
@@ -159,25 +142,22 @@ bool question(QWidget *parent, const QString &title,
 bool okToDelete(QWidget *parent, const QString &title,
                 const QString &text, const QString &detailedText)
 {
-#if QT_VERSION >= 0x040600
     QScopedPointer<QMessageBox> messageBox(new QMessageBox(parent));
-#else
-    QSharedPointer<QMessageBox> messageBox(new QMessageBox(parent));
-#endif
     if (parent)
         messageBox->setWindowModality(Qt::WindowModal);
     messageBox->setIcon(QMessageBox::Question);
     messageBox->setWindowTitle(QString("%1 - %2")
-            .arg(QApplication::applicationName()).arg(title));
+                                   .arg(QApplication::applicationName()).arg(title));
     messageBox->setText(text);
     if (!detailedText.isEmpty())
         messageBox->setInformativeText(detailedText);
     QAbstractButton *deleteButton = messageBox->addButton(
-            QObject::tr("У&далить"), QMessageBox::AcceptRole);
+        QObject::tr("У&далить"), QMessageBox::AcceptRole);
     messageBox->addButton(QObject::tr("Отме&на"),
                           QMessageBox::RejectRole);
     messageBox->setDefaultButton(
-            qobject_cast<QPushButton*>(deleteButton));
+        qobject_cast<QPushButton*>(deleteButton));
+
     messageBox->exec();
     return messageBox->clickedButton() == deleteButton;
 }
@@ -190,7 +170,6 @@ void questionAsync(QWidget *parent, const QString &title,
     MessageBox *messageBox = new MessageBox(parent);
     if (parent)
         messageBox->setWindowModality(Qt::WindowModal);
-    messageBox->setAttribute(Qt::WA_DeleteOnClose, true);
     messageBox->setWindowTitle(QString("%1 - %2")
                                    .arg(QApplication::applicationName()).arg(title));
     messageBox->setText(text);
@@ -204,10 +183,13 @@ void questionAsync(QWidget *parent, const QString &title,
 
     QObject::connect(messageBox, &QMessageBox::finished, messageBox,
                      [messageBox, yesButton, callback](int) {
+                         const bool accepted = (messageBox->clickedButton() == yesButton);
+                         messageBox->deleteLater();
                          if (callback) {
-                             callback(messageBox->clickedButton() == yesButton);
+                             callback(accepted);
                          }
                      });
+
 
     messageBox->open();
 }
@@ -227,7 +209,6 @@ void getTextAsync(QWidget *parent, const QString &title,
     auto *dialog = new QInputDialog(parent);
     if (parent)
         dialog->setWindowModality(Qt::WindowModal);
-    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
     dialog->setWindowTitle(title);
     dialog->setLabelText(label);
     dialog->setTextEchoMode(mode);
@@ -236,12 +217,17 @@ void getTextAsync(QWidget *parent, const QString &title,
     dialog->setCancelButtonText(QObject::tr("Отмена"));
 
     QObject::connect(dialog, &QInputDialog::finished, dialog, [dialog, callback](int result) {
+        const QString val = dialog->textValue();
+        const bool ok = (result == QDialog::Accepted);
+        dialog->deleteLater();
         if (callback) {
-            callback(dialog->textValue(), result == QDialog::Accepted);
+            callback(val, ok);
         }
     });
 
     dialog->open();
+
+    QTimer::singleShot(0, dialog, [dialog]() { centerOnActiveWindowScreen(dialog); });
 }
 
 void getIntAsync(QWidget *parent, const QString &title,
@@ -251,7 +237,6 @@ void getIntAsync(QWidget *parent, const QString &title,
     auto *dialog = new QInputDialog(parent);
     if (parent)
         dialog->setWindowModality(Qt::WindowModal);
-    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
     dialog->setWindowTitle(title);
     dialog->setLabelText(label);
     dialog->setInputMode(QInputDialog::IntInput);
@@ -262,12 +247,17 @@ void getIntAsync(QWidget *parent, const QString &title,
     dialog->setCancelButtonText(QObject::tr("Отмена"));
 
     QObject::connect(dialog, &QInputDialog::finished, dialog, [dialog, callback](int result) {
+        const int val = dialog->intValue();
+        const bool ok = (result == QDialog::Accepted);
+        dialog->deleteLater();
         if (callback) {
-            callback(dialog->intValue(), result == QDialog::Accepted);
+            callback(val, ok);
         }
     });
 
     dialog->open();
+
+    QTimer::singleShot(0, dialog, [dialog]() { centerOnActiveWindowScreen(dialog); });
 }
 
 void getDoubleAsync(QWidget *parent, const QString &title,
@@ -277,7 +267,6 @@ void getDoubleAsync(QWidget *parent, const QString &title,
     auto *dialog = new QInputDialog(parent);
     if (parent)
         dialog->setWindowModality(Qt::WindowModal);
-    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
     dialog->setWindowTitle(title);
     dialog->setLabelText(label);
     dialog->setInputMode(QInputDialog::DoubleInput);
@@ -288,12 +277,17 @@ void getDoubleAsync(QWidget *parent, const QString &title,
     dialog->setCancelButtonText(QObject::tr("Отмена"));
 
     QObject::connect(dialog, &QInputDialog::finished, dialog, [dialog, callback](int result) {
+        const double val = dialog->doubleValue();
+        const bool ok = (result == QDialog::Accepted);
+        dialog->deleteLater();
         if (callback) {
-            callback(dialog->doubleValue(), result == QDialog::Accepted);
+            callback(val, ok);
         }
     });
 
     dialog->open();
+
+    QTimer::singleShot(0, dialog, [dialog]() { centerOnActiveWindowScreen(dialog); });
 }
 
 void getColorAsync(QWidget *parent, const QColor &initial,
@@ -302,16 +296,19 @@ void getColorAsync(QWidget *parent, const QColor &initial,
     auto *dialog = new QColorDialog(initial, parent);
     if (parent)
         dialog->setWindowModality(Qt::WindowModal);
-    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
     dialog->setWindowTitle(title);
 
     QObject::connect(dialog, &QColorDialog::finished, dialog, [dialog, callback](int result) {
+        const QColor col = (result == QDialog::Accepted) ? dialog->selectedColor() : QColor();
+        dialog->deleteLater();
         if (callback) {
-            callback(result == QDialog::Accepted ? dialog->selectedColor() : QColor());
+            callback(col);
         }
     });
 
     dialog->open();
+
+    QTimer::singleShot(0, dialog, [dialog]() { centerOnActiveWindowScreen(dialog); });
 }
 
 void getItemAsync(QWidget *parent, const QString &title,
@@ -321,7 +318,6 @@ void getItemAsync(QWidget *parent, const QString &title,
     auto *dialog = new QInputDialog(parent);
     if (parent)
         dialog->setWindowModality(Qt::WindowModal);
-    dialog->setAttribute(Qt::WA_DeleteOnClose, true);
     dialog->setWindowTitle(title);
     dialog->setLabelText(label);
     dialog->setComboBoxItems(items);
@@ -331,14 +327,18 @@ void getItemAsync(QWidget *parent, const QString &title,
     }
     dialog->setOkButtonText(QObject::tr("OK"));
     dialog->setCancelButtonText(QObject::tr("Отмена"));
-
     QObject::connect(dialog, &QInputDialog::finished, dialog, [dialog, callback](int result) {
+        const QString val = dialog->textValue();
+        const bool ok = (result == QDialog::Accepted);
+        dialog->deleteLater();
         if (callback) {
-            callback(dialog->textValue(), result == QDialog::Accepted);
+            callback(val, ok);
         }
     });
 
     dialog->open();
+
+    QTimer::singleShot(0, dialog, [dialog]() { centerOnActiveWindowScreen(dialog); });
 }
 
 void hoursMinutesSecondsForMSec(const int msec, int *hours,

@@ -10,6 +10,8 @@
 
 #include "core-widgets-lib-global.h"
 
+class IUsersProvider;
+
 namespace Ui {
     class Auth;
 }
@@ -17,13 +19,14 @@ namespace Ui {
 class CORE_WIDGETS_LIB_EXPORT Auth : public QDialog {
 Q_OBJECT
 public:
-    Auth(IUserRoleManager* roleManager, QWidget *parent = nullptr);
+    Auth(IUserRoleManager* roleManager, IUsersProvider* usersProvider = nullptr, QWidget *parent = nullptr);
     ~Auth();
 signals:
     void auth_ok();
     void auth_failed();
 public slots:
     void users_show();
+    void users_hide();
     void enter(std::string login, std::string password);
     bool tryAutoLogin();
 
@@ -48,9 +51,8 @@ private:
     bool _autoLoginSuccess = false;
 
     IUserRoleManager *_roleManager;
+    IUsersProvider *_usersProvider = nullptr;
     Users* _users;
 };
-
-
 
 #endif // AUTH_H

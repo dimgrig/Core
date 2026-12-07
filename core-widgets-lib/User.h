@@ -25,6 +25,8 @@ const int UserCharLength = 256;
 
 CORE_WIDGETS_LIB_EXPORT void UserTest();
 
+class IUsersProvider;
+
 struct CORE_WIDGETS_LIB_EXPORT User_s {
     char name[UserCharLength] = {};
     char level[UserCharLength] = {};
@@ -101,6 +103,7 @@ class CORE_WIDGETS_LIB_EXPORT Users : public QDialog {
 Q_OBJECT
 public:
     Users(IUserRoleManager* roleManager = nullptr,
+          IUsersProvider* usersProvider = nullptr,
           const std::string& filename = CoreConfig::userFile().toStdString(),
           QWidget *parent = nullptr);
     ~Users();
@@ -134,6 +137,7 @@ signals:
     void password_fail();
 public slots:
     void show();
+    void reject() override;
 private slots:
     void _save();
     void _add();
@@ -158,7 +162,8 @@ private:
 
     std::vector<User*> user_v;
 
-    IUserRoleManager* _roleManager;
+    IUserRoleManager* _roleManager = nullptr;
+    IUsersProvider* _usersProvider = nullptr;
 
     bool _adding = false;
     bool _editing = false;    

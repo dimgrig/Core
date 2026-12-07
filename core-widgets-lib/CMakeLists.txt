@@ -82,6 +82,7 @@ target_sources(core-widgets-lib PRIVATE
     FlowLayout.h
     FocusWatcher.h
     IUserRoleManager.h
+    IUsersProvider.h
     IconManager.h
     MenuBar.h
     MenuCornerWidget.h

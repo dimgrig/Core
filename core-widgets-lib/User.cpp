@@ -12,6 +12,7 @@
 
 #include "Categories.h"
 #include "JournalAccess.h"
+#include "IUsersProvider.h"
 
 #include "functions_widgets.h"
 
@@ -28,8 +29,6 @@ User::User(IUserRoleManager* roleManager, bool editing, QWidget *parent) :
     ui->setupUi(this);
 
     this->setModal(true);
-
-    this->setAttribute(Qt::WA_DeleteOnClose);
 
     if (editing) {
         this->setWindowTitle("Редактирование пользователя");
@@ -53,7 +52,8 @@ User::User(IUserRoleManager* roleManager, bool editing, QWidget *parent) :
     }
 
     connect(this->ui->pb_save, &QPushButton::clicked, this, &User::on_save);
-    connect(this->ui->pb_cancel, &QPushButton::clicked, this, &User::close);
+    connect(this->ui->pb_cancel, &QPushButton::clicked, this, &QDialog::reject);
+    centerOnActiveWindowScreen(this);
 }
 
 User::~User() {
@@ -81,35 +81,70 @@ void User::on_save() {
 /*********************************/
 
 Users::Users(IUserRoleManager* roleManager,
+             IUsersProvider* usersProvider,
             const std::string& filename,
             QWidget *parent) :
     QDialog(parent),
     ui(new Ui::Users),
     _filename(filename),
-    _roleManager(roleManager)
+    _roleManager(roleManager),
+    _usersProvider(usersProvider)
 {
     ui->setupUi(this);
 
     this->setWindowTitle("Редактирование пользователей");
+#ifdef Q_OS_WASM
+    this->setModal(false);
+#else
     this->setModal(true);
+#endif
 
     //this->setAttribute(Qt::WA_DeleteOnClose);
 
     this->ui->lw_users->setSelectionMode(QAbstractItemView::SingleSelection);
 
+    if (_usersProvider) {
+        this->ui->pb_save->hide(); //сохранение на wasm происходит автоматически через api
+        this->ui->pb_cancel->setText(tr("Закрыть")); //отмена по сути просто закрывает окно, поэтому переименовываем
+
+        connect(_usersProvider, &IUsersProvider::usersLoaded,
+                this, [this](const QStringList& formattedUsers, const QString& defaultUserLogin) {
+                    _users.clear();
+                    for (const QString& entry : formattedUsers) {
+                        User_s u;
+                        u.from_text(entry);
+                        _users.push_back(u);
+                    }
+                    this->update_lw();
+                    this->ui->l_defaultUser->setText(defaultUserLogin);
+                });
+
+        connect(_usersProvider, &IUsersProvider::userOperationError,
+                this, [this](const QString& msg) {
+                    AQP::warning(this, tr("Внимание"), tr("Ошибка"), msg, 0, 3000);
+                });
+
+        connect(_usersProvider, &IUsersProvider::defaultUserUpdated,
+                this, [this](const QString& defaultUserLogin) {
+                    this->ui->l_defaultUser->setText(defaultUserLogin);
+                });
+    }
+
     this->load();
 
-    QString login;
-    QString password;
-    if (this->getDefaultUser(login, password)) {
-        this->ui->l_defaultUser->setText(login);
-    } else {
-        this->ui->l_defaultUser->setText("");
+    if (!_usersProvider) {
+        QString login;
+        QString password;
+        if (this->getDefaultUser(login, password)) {
+            this->ui->l_defaultUser->setText(login);
+        } else {
+            this->ui->l_defaultUser->setText("");
+        }
     }
 
     //connect(this->ui->pb_add, &QPushButton::clicked, this, &Users::on_add);
-    connect(this->ui->pb_save, &QPushButton::clicked, this, &Users::save);
-    connect(this->ui->pb_cancel, &QPushButton::clicked, this, &Users::close);
+    connect(this->ui->pb_save, &QPushButton::clicked, this, &Users::_save);
+    connect(this->ui->pb_cancel, &QPushButton::clicked, this, &Users::reject);
 
     connect(this->ui->pb_add, &QPushButton::clicked, this, &Users::_add);
     connect(this->ui->pb_delete, &QPushButton::clicked, this, &Users::_delete);
@@ -125,17 +160,32 @@ Users::~Users() {
 }
 
 void Users::show() {
+    if (_usersProvider) {
+        _usersProvider->fetchUsers();
+    } else {
+        _users.clear();
+        this->load();
+    }
     if (_roleManager) {
         QString currentRole = QString::fromStdString(auth_user.user.level);
         bool canAdd = _roleManager->canAddUser(currentRole);
         ui->pb_add->setEnabled(canAdd);
-        ui->pb_delete->setEnabled(canAdd);  // можно сделать отдельную проверку canDeleteUser
+        ui->pb_delete->setEnabled(canAdd);
 
         bool canDefaultUser = _roleManager && (_roleManager->isAdmin(currentRole) || _roleManager->isDeveloper(currentRole));
         this->ui->pb_setDefault->setVisible(canDefaultUser);
         this->ui->pb_clearDefault->setVisible(canDefaultUser);
     }
-    QDialog::show();
+    this->open();
+}
+
+void Users::reject() {
+    if (!_usersProvider) {
+        _users.clear();
+        this->load();
+    }
+    QDialog::reject();
+    this->hide();
 }
 
 void Users::_save() {
@@ -148,7 +198,9 @@ void Users::_add() {
     _editing = false;
     User *user = new User(_roleManager, false, this);
     connect(user, &User::save_user, this, &Users::save_user);
-    user->show();
+    connect(user, &QDialog::finished, user, &QObject::deleteLater);
+    user->setWindowModality(Qt::ApplicationModal);
+    user->open();
 }
 
 void Users::_delete() {
@@ -186,13 +238,13 @@ void Users::double_clicked(const QModelIndex& index) {
     _adding = false;
     _editing = true;
 
-    if(!index.isValid()) {
+    if (!index.isValid()) {
         return;
     }
 
     if (_roleManager) {
         QString currentRole = QString::fromStdString(auth_user.user.level);
-        if(QListWidgetItem* item = static_cast<QListWidget*>(sender())->item(index.row())) {
+        if (QListWidgetItem* item = static_cast<QListWidget*>(sender())->item(index.row())) {
             User_s user_s;
             user_s.from_text(item->text());
             QString targetRole = QString::fromStdString(user_s.level);
@@ -200,17 +252,30 @@ void Users::double_clicked(const QModelIndex& index) {
                 AQP::warning(this, tr("Внимание"), tr("Ошибка"), tr("Редактирование недоступно"), 0, 3000);
                 return;
             }
-            // открываем диалог редактирования
             _editing = true;
             User *user = new User(_roleManager, true, this);
             user->set_user(user_s.name, user_s.level);
             connect(user, &User::save_user, this, &Users::save_user);
-            user->show();
+            connect(user, &QDialog::finished, user, &QObject::deleteLater);
+            user->setWindowModality(Qt::ApplicationModal);
+            user->open();
         }
     }
 }
 
+
 void Users::save_user(const char *name, const char *level, const char *password) {
+    if (_usersProvider) {
+        if (_adding) {
+            _usersProvider->addUser(QString::fromUtf8(name), QString::fromUtf8(level), QString::fromUtf8(password));
+        } else if (_editing) {
+            _usersProvider->updateUserPassword(QString::fromUtf8(name), QString::fromUtf8(level), QString::fromUtf8(password));
+        }
+        _adding = false;
+        _editing = false;
+        return;
+    }
+
     bool match = false;
 
     if (_adding) {
@@ -288,7 +353,12 @@ void Users::onSetDefault() {
     AQP::getTextAsync(this, tr("Пароль"), tr("Введите пароль пользователя:"),
                       [this, user](const QString &password, bool ok) {
                           if (!ok) return;
-                          // Проверяем пароль (опционально)
+
+                          if (_usersProvider) {
+                              _usersProvider->setDefaultUser(QString::fromUtf8(user.name), password);
+                              return;
+                          }
+
                           User_s* found = find(user.name, password.toStdString());
                           if (!found) {
                               AQP::warning(this, tr("Внимание"), tr("Ошибка"), tr("Неверный пароль"), 0, 3000);
@@ -322,6 +392,11 @@ void Users::onClearDefault()
                        [self](bool confirmed) {
                            if (!self || !confirmed) return;
 
+                           if (self->_usersProvider) {
+                               self->_usersProvider->clearDefaultUser();
+                               return;
+                           }
+
                            self->clearDefaultUser();
                            self->ui->l_defaultUser->setText("");
                            AQP::information(self, tr("Информация"), tr("Пользователь по умолчанию сброшен"));
@@ -341,6 +416,11 @@ void Users::showEvent(QShowEvent *event)
 }
 
 void Users::load() {
+    if (_usersProvider) {
+        _usersProvider->fetchUsers();
+        return;
+    }
+
     std::ifstream ifst(_filename, std::ios::binary);
 
     if(!ifst) {
@@ -411,6 +491,11 @@ void Users::addUser(const char* name, const char* level, const char* password) {
 
 void Users::deleteUser(const char* name, const char* level, const char* password) {
     Q_UNUSED(password);
+
+    if (_usersProvider) {
+        _usersProvider->deleteUser(QString::fromUtf8(name), QString::fromUtf8(level));
+        return;
+    }
 
     int index_to_delete = -1;
     int i = 0;
@@ -506,28 +591,35 @@ QStringList Users::getUsersExceptDeveloper() const {
 }
 
 void Users::setDefaultUser(const QString& login, const QString& password) {
-    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
+    QSettings settings(__ORGANIZATION_NAME, QStringLiteral("saks-renova"));
     settings.setValue("Auth/DefaultLogin", login);
     settings.setValue("Auth/DefaultPassword", password);
+    settings.sync();
 }
 
 bool Users::getDefaultUser(QString& login, QString& password) const {
-    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
+    QSettings settings(__ORGANIZATION_NAME, QStringLiteral("saks-renova"));
+    settings.sync();
     if (settings.contains("Auth/DefaultLogin") && settings.contains("Auth/DefaultPassword")) {
         login = settings.value("Auth/DefaultLogin").toString();
         password = settings.value("Auth/DefaultPassword").toString();
-        return true;
+        return !login.isEmpty();
     }
     return false;
 }
 
 void Users::clearDefaultUser() {
-    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
+    QSettings settings(__ORGANIZATION_NAME, QStringLiteral("saks-renova"));
     settings.remove("Auth/DefaultLogin");
     settings.remove("Auth/DefaultPassword");
+    settings.sync();
 }
-
 void Users::save() {
+    if (_usersProvider) {
+        this->accept();
+        return;
+    }
+
     std::ofstream ofst;
     ofst.open(_filename, std::ios::out);
 
@@ -564,7 +656,7 @@ void testUsersAddFind() {
     MockUserRoleManager mock;
     QTemporaryFile tempFile;
     tempFile.open(); // создаёт уникальное имя
-    Users users(&mock, tempFile.fileName().toStdString());
+    Users users(&mock, nullptr, tempFile.fileName().toStdString());
 
     users.addUser("testuser", "Администратор", "pass123");
     User_s* found = users.find("testuser");
@@ -584,7 +676,7 @@ void testUsersGetList() {
     MockUserRoleManager mock;
     QTemporaryFile tempFile;
     tempFile.open(); // создаёт уникальное имя
-    Users users(&mock, tempFile.fileName().toStdString());
+    Users users(&mock, nullptr, tempFile.fileName().toStdString());
 
     users.addUser("acs", "Разработчик", "passacs");
     users.addUser("user1", "Администратор", "p1");
@@ -602,7 +694,7 @@ void testUsersLoadSave() {
     MockUserRoleManager mock;
     QTemporaryFile tempFile;
     tempFile.open(); // создаёт уникальное имя
-    Users users(&mock, tempFile.fileName().toStdString());
+    Users users(&mock, nullptr, tempFile.fileName().toStdString());
 
     // Сохраняем тестовых пользователей
     users.addUser("acs", "Разработчик", "passacs");
@@ -611,7 +703,7 @@ void testUsersLoadSave() {
     users.save();
 
     // Создаём новый объект Users и загружаем данные
-    Users users2(&mock, tempFile.fileName().toStdString());
+    Users users2(&mock, nullptr, tempFile.fileName().toStdString());
 
     QStringList list = users2.get_list();
     ASSERT_EQUAL(list.size(), 3);
@@ -630,7 +722,7 @@ void testUsersDeleteLogic() {
     MockUserRoleManager mock;
     QTemporaryFile tempFile;
     tempFile.open(); // создаёт уникальное имя
-    Users users(&mock, tempFile.fileName().toStdString());
+    Users users(&mock, nullptr, tempFile.fileName().toStdString());
 
     users.addUser("acs", "Разработчик", "passacs");
     users.addUser("alice", "Администратор", "passA");
@@ -664,7 +756,7 @@ void testUsersShowPermissions() {
     MockUserRoleManager mock;
     QTemporaryFile tempFile;
     tempFile.open(); // создаёт уникальное имя
-    Users users(&mock, tempFile.fileName().toStdString());
+    Users users(&mock, nullptr, tempFile.fileName().toStdString());
 
     users.addUser("acs", "Разработчик", "passacs");
     users.addUser("user1", "Администратор", "p1");

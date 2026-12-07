@@ -13,13 +13,17 @@
 
 #include "Categories.h"
 #include "JournalAccess.h"
+#include "IUsersProvider.h"
 #include "functions_widgets.h"
 
-Auth::Auth(IUserRoleManager* roleManager, QWidget *parent) :
+Auth::Auth(IUserRoleManager* roleManager,
+           IUsersProvider* usersProvider,
+           QWidget *parent) :
     QDialog(parent),
     ui(new Ui::Auth),
     _roleManager(roleManager),
-    _users(new Users(roleManager, CoreConfig::userFile().toStdString(), this))
+    _usersProvider(usersProvider),
+    _users(new Users(roleManager, usersProvider, CoreConfig::userFile().toStdString(), parent))
 {
     ui->setupUi(this);
 
@@ -39,6 +43,42 @@ Auth::Auth(IUserRoleManager* roleManager, QWidget *parent) :
 
     connect(this, &Auth::auth_ok, this, &Auth::onAuthOk);
     connect(this, &Auth::auth_failed, this, &Auth::onAuthFailed);
+
+    if (_usersProvider) {
+        connect(_usersProvider, &IUsersProvider::loginSucceeded,
+                this, [this](const QString& login, const QString& role) {
+                    User_s u;
+                    strncpy(u.name, login.toUtf8().constData(), UserCharLength - 1);
+                    strncpy(u.level, role.toUtf8().constData(), UserCharLength - 1);
+                    auth_user.user = u;
+                    auth_user.setRoleManager(_roleManager);
+                    emit auth_ok();
+                    this->ui->le_name->clear();
+                    this->ui->le_password->clear();
+                    this->QDialog::accept();
+                });
+
+        connect(_usersProvider, &IUsersProvider::loginFailed,
+                this, [this](const QString& reason) {
+                    this->ui->l_text->setText(reason.isEmpty() ? tr("Неверный логин или пароль") : reason);
+                    this->ui->le_password->clear();
+                    this->on_shake();
+                    emit auth_failed();
+                });
+
+        connect(_usersProvider, &IUsersProvider::autoLoginResult,
+                this, [this](bool enabled, const QString& login, const QString& role) {
+                    if (!enabled || login.isEmpty()) return;
+                    User_s u;
+                    strncpy(u.name, login.toUtf8().constData(), UserCharLength - 1);
+                    strncpy(u.level, role.toUtf8().constData(), UserCharLength - 1);
+                    auth_user.user = u;
+                    auth_user.setRoleManager(_roleManager);
+                    emit auth_ok();
+                    this->QDialog::accept();
+                    this->hide();
+                });
+    }
 
 #if QT_VERSION > QT_VERSION_CHECK(6, 0, 0)
     QRect desktopRect = QApplication::primaryScreen()->availableGeometry();
@@ -62,6 +102,13 @@ void Auth::accept() {
     this->ui->le_name->setStyleSheet(this->ui->le_name->styleSheet());
     this->ui->le_password->setStyleSheet(this->ui->le_password->styleSheet());
 
+    if (_usersProvider) {
+        const QString login = this->ui->le_name->text().trimmed();
+        const QString password = this->ui->le_password->text();
+        _usersProvider->authenticate(login, password);
+        return;
+    }
+
     std::string login = this->ui->le_name->text().toStdString();
     std::string password = this->ui->le_password->text().toStdString();
 
@@ -79,15 +126,23 @@ void Auth::accept() {
 
 void Auth::reject() {
     if (auth_user.user.name[0] == '\0') { // никто не авторизован (первый запуск)
-        this->close();
+        QDialog::reject();
+        this->hide();
         QCoreApplication::quit();
     } else {
-        QDialog::reject(); // просто закрыть диалог
+        QDialog::reject();
+        this->hide();
     }
 }
 
 void Auth::users_show() {
     this->_users->show();
+}
+
+void Auth::users_hide() {
+    if (_users && _users->isVisible()) {
+        _users->reject();
+    }
 }
 
 void Auth::enter(std::string login, std::string password) {
@@ -97,6 +152,11 @@ void Auth::enter(std::string login, std::string password) {
 }
 
 bool Auth::tryAutoLogin() {
+    if (_usersProvider) {
+        _usersProvider->requestAutoLogin();
+        return false; // ответ придёт асинхронно через autoLoginResult -> auth_ok()
+    }
+
     QString login, password;
     if (!_users->getDefaultUser(login, password)) {
         if (auto* j = JournalAccess::journal()) {
