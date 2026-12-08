@@ -60,12 +60,11 @@ void TestAuth::testAuthUnknownUser() {
     QCOMPARE(failedSpy.count(), 1);
 }
 
-
 void TestAuth::testSetAndGetDefaultUser()
 {
     // Очищаем настройки перед тестом
-    QSettings settings(__ORGANIZATION_NAME, _appName);
-    settings.clear();
+    auto settings = CoreConfig::createConfigSettings();
+    settings->clear();
 
     // Удаляем старый файл пользователей, если существует
     QFile::remove(CoreConfig::userFile().toStdString().c_str());
@@ -97,13 +96,13 @@ void TestAuth::testSetAndGetDefaultUser()
     QVERIFY(!users.getDefaultUser(login, password));
 
     // Восстанавливаем настройки и удаляем тестовые
-    settings.clear();
+    settings->clear();
 }
 
 void TestAuth::testTryAutoLoginSuccess()
 {
-    QSettings settings(__ORGANIZATION_NAME, _appName);
-    settings.clear();
+    auto settings = CoreConfig::createConfigSettings();
+    settings->clear();
 
     // Удаляем старый файл пользователей, если существует
     QFile::remove(CoreConfig::userFile().toStdString().c_str());
@@ -137,8 +136,8 @@ void TestAuth::testTryAutoLoginSuccess()
 
 void TestAuth::testTryAutoLoginWrongPassword()
 {
-    QSettings settings(__ORGANIZATION_NAME, _appName);
-    settings.clear();
+    auto settings = CoreConfig::createConfigSettings();
+    settings->clear();
 
     QFile::remove(CoreConfig::userFile().toStdString().c_str());
 
@@ -165,8 +164,8 @@ void TestAuth::testTryAutoLoginWrongPassword()
 
 void TestAuth::testTryAutoLoginDefault()
 {
-    QSettings settings(__ORGANIZATION_NAME, _appName);
-    settings.clear();
+    auto settings = CoreConfig::createConfigSettings();
+    settings->clear();
 
     QFile::remove(CoreConfig::userFile().toStdString().c_str());
 
@@ -186,7 +185,7 @@ void TestAuth::testTryAutoLoginDefault()
 
 void TestAuth::testClearDefaultUser()
 {
-    QSettings settings(__ORGANIZATION_NAME, _appName);
+    auto settings = CoreConfig::createConfigSettings();
 
     MockUserRoleManager mock;
     QTemporaryFile tempFile;

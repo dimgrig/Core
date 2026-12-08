@@ -92,7 +92,7 @@ public:
     void loadAllSettings();
 
     bool get_autorescale() const {return this->_autorescale;}
-    void set_autorescale(bool autorescale) {this->_autorescale = autorescale;}
+    void set_autorescale(bool autorescale);
     void set_scale_home();
 
     bool get_legend_state() const {return this->_legend_state;}
@@ -203,6 +203,8 @@ private:
     bool _autorescale = true;
     bool _legend_state = true;
     bool _zoomRectMode = false;
+
+    QPointer<QMenu> m_contextMenu;
 };
 
 #endif // CUSTOMPLOTBASE_H

@@ -5,7 +5,6 @@
 #include <QDateTimeEdit>
 #include <QPainter>
 #include <QPushButton>
-#include <QSettings>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -30,27 +29,27 @@ FilterHeader::~FilterHeader() {
 }
 
 void FilterHeader::saveFilters() const {
-    QSettings settings;
-    settings.beginGroup(this->objectName());
-    settings.remove(""); // очищаем предыдущие ключи в этой группе
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
+    settings->remove(""); // очищаем предыдущие ключи в этой группе
     for (auto it = filters.cbegin(); it != filters.cend(); ++it) {
-        settings.setValue(QString::number(it.key()), it.value());
+        settings->setValue(QString::number(it.key()), it.value());
     }
-    settings.endGroup();
+    settings->endGroup();
 }
 
 void FilterHeader::restoreFilters() {
-    QSettings settings;
-    settings.beginGroup(this->objectName());
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
     QMap<int, QString> saved;
-    const QStringList keys = settings.childKeys();
+    const QStringList keys = settings->childKeys();
     for (const QString &key : keys) {
         bool ok;
         int col = key.toInt(&ok);
         if (ok)
-            saved.insert(col, settings.value(key).toString());
+            saved.insert(col, settings->value(key).toString());
     }
-    settings.endGroup();
+    settings->endGroup();
 
     for (auto it = saved.cbegin(); it != saved.cend(); ++it) {
         setFilter(it.key(), it.value()); // внутри уже вызывает QTimer::singleShot и фильтрацию

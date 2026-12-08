@@ -4,7 +4,6 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QToolButton>
-#include <QSettings>
 
 #include "CoreConfig.h"
 

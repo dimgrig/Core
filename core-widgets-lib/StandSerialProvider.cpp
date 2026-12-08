@@ -1,9 +1,10 @@
 #include "StandSerialProvider.h"
 
-#include <QSettings>
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QApplication>
+
+#include <core-lib/CoreConfig.h>
 
 QString StandSerialProvider::s_mockSerial;
 
@@ -40,8 +41,8 @@ void StandSerialProvider::initSerial()
     }
 
     // 2. Ищем в сохраненных настройках ОС (реестр в Windows / .conf в Linux)
-    QSettings settings;
-    QString savedSerial = settings.value(SETTINGS_KEY).toString().trimmed();
+    auto settings = CoreConfig::createConfigSettings();
+    QString savedSerial = settings->value(SETTINGS_KEY).toString().trimmed();
     if (!savedSerial.isEmpty()) {
         m_serial = savedSerial;
         // Пробрасываем в окружение текущего процесса на случай, если его читают дочерние утилиты
@@ -52,7 +53,7 @@ void StandSerialProvider::initSerial()
     // 3. Если нигде нет — запрашиваем у пользователя
     m_serial = requestSerialFromUser();
     if (!m_serial.isEmpty()) {
-        settings.setValue(SETTINGS_KEY, m_serial);
+        settings->setValue(SETTINGS_KEY, m_serial);
         qputenv(ENV_VAR_NAME, m_serial.toUtf8());
     }
 }
@@ -88,12 +89,12 @@ QString StandSerialProvider::requestSerialFromUser()
 
 void StandSerialProvider::resetSerial()
 {
-    QSettings settings;
-    settings.remove(SETTINGS_KEY);
+    auto settings = CoreConfig::createConfigSettings();
+    settings->remove(SETTINGS_KEY);
     qunsetenv(ENV_VAR_NAME);
     m_serial = requestSerialFromUser();
     if (!m_serial.isEmpty()) {
-        settings.setValue(SETTINGS_KEY, m_serial);
+        settings->setValue(SETTINGS_KEY, m_serial);
         qputenv(ENV_VAR_NAME, m_serial.toUtf8());
     }
 }

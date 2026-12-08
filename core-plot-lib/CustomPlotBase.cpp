@@ -64,7 +64,7 @@ CustomPlotBase::CustomPlotBase(const QString &objectName, QWidget *parent) :
 {
     this->setObjectName(objectName);
 
-    this->setWindowFlags(Qt::Window);
+    this->setContextMenuPolicy(Qt::CustomContextMenu);
 
     this->setMinimumSize(QSize(200, 200));
     QSizePolicy sizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
@@ -170,41 +170,41 @@ void CustomPlotBase::sync_selection() {
 }
 
 void CustomPlotBase::saveAllSettings() {
-    QSettings settings;
-    settings.beginGroup(this->objectName());
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
 
     // 1. Диапазон оси X
-    settings.setValue("xAxis_lower", xAxis->range().lower);
-    settings.setValue("xAxis_upper", xAxis->range().upper);
+    settings->setValue("xAxis_lower", xAxis->range().lower);
+    settings->setValue("xAxis_upper", xAxis->range().upper);
 
     // 2. Диапазон левой оси Y
-    settings.setValue("yAxis_lower", yAxis->range().lower);
-    settings.setValue("yAxis_upper", yAxis->range().upper);
+    settings->setValue("yAxis_lower", yAxis->range().lower);
+    settings->setValue("yAxis_upper", yAxis->range().upper);
 
     // 3. Диапазоны правых осей (ключ – метка оси, она же единица измерения)
     for (QCPAxis* ax : _rightAxes) {
         if (!ax->visible()) continue; // сохраняем только видимые
         QString key = QString("rightAxis_%1").arg(ax->label());
-        settings.setValue(key + "_lower", ax->range().lower);
-        settings.setValue(key + "_upper", ax->range().upper);
+        settings->setValue(key + "_lower", ax->range().lower);
+        settings->setValue(key + "_upper", ax->range().upper);
     }
 
     // 4. Состояние автомасштаба и легенды
-    settings.setValue("autoScale", _autorescale);
-    settings.setValue("legendVisible", _legend_state);
+    settings->setValue("autoScale", _autorescale);
+    settings->setValue("legendVisible", _legend_state);
 
     // 5. Позиция легенды
     if (axisRect()->insetLayout()->elementCount() > 0) {
         Qt::Alignment align = axisRect()->insetLayout()->insetAlignment(0);
-        settings.setValue("legendAlignment", (int)align);
+        settings->setValue("legendAlignment", (int)align);
     }
 
     // 6. Режим курсора
-    settings.setValue("cursorMode", (int)_cursorManager->mode());
+    settings->setValue("cursorMode", (int)_cursorManager->mode());
 
     // 7. Статистика
-    settings.setValue("statsVisible", _statsManager->isVisible());
-    settings.setValue("statsOnlyVisibleRange", _statsManager->showOnlyVisibleRange());
+    settings->setValue("statsVisible", _statsManager->isVisible());
+    settings->setValue("statsOnlyVisibleRange", _statsManager->showOnlyVisibleRange());
 
     // 8. Пороговые линии
     saveThresholdLines();
@@ -213,35 +213,35 @@ void CustomPlotBase::saveAllSettings() {
     saveVerticalCursors();
 
     // Стили графиков сохраняются отдельно при изменении, здесь не дублируем.
-    settings.endGroup();
+    settings->endGroup();
 }
 
 void CustomPlotBase::loadAllSettings() {
-    QSettings settings;
-    settings.beginGroup(this->objectName());
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
 
     // 1. Автомасштаб и легенда
-    _autorescale = settings.value("autoScale", true).toBool();
-    _legend_state = settings.value("legendVisible", true).toBool();
+    _autorescale = settings->value("autoScale", true).toBool();
+    _legend_state = settings->value("legendVisible", true).toBool();
     legend->setVisible(_legend_state);
     if (axisRect()->insetLayout()->elementCount() > 0) {
-        Qt::Alignment align = (Qt::Alignment)settings.value("legendAlignment",
+        Qt::Alignment align = (Qt::Alignment)settings->value("legendAlignment",
                                                              (int)(Qt::AlignBottom | Qt::AlignRight)).toInt();
         axisRect()->insetLayout()->setInsetAlignment(0, align);
     }
 
     // 2. Диапазон оси X
     if (!_autorescale) {
-        double xLower = settings.value("xAxis_lower", xAxis->range().lower).toDouble();
-        double xUpper = settings.value("xAxis_upper", xAxis->range().upper).toDouble();
+        double xLower = settings->value("xAxis_lower", xAxis->range().lower).toDouble();
+        double xUpper = settings->value("xAxis_upper", xAxis->range().upper).toDouble();
         if (xLower < xUpper)
             xAxis->setRange(xLower, xUpper);
     }
 
     // 3. Левая ось Y
     if (!_autorescale) {
-        double yLower = settings.value("yAxis_lower", yAxis->range().lower).toDouble();
-        double yUpper = settings.value("yAxis_upper", yAxis->range().upper).toDouble();
+        double yLower = settings->value("yAxis_lower", yAxis->range().lower).toDouble();
+        double yUpper = settings->value("yAxis_upper", yAxis->range().upper).toDouble();
         if (yLower < yUpper)
             yAxis->setRange(yLower, yUpper);
     }
@@ -251,20 +251,20 @@ void CustomPlotBase::loadAllSettings() {
         for (QCPAxis* ax : _rightAxes) {
             if (!ax->visible()) continue;
             QString key = QString("rightAxis_%1").arg(ax->label());
-            double lower = settings.value(key + "_lower", ax->range().lower).toDouble();
-            double upper = settings.value(key + "_upper", ax->range().upper).toDouble();
+            double lower = settings->value(key + "_lower", ax->range().lower).toDouble();
+            double upper = settings->value(key + "_upper", ax->range().upper).toDouble();
             if (lower < upper)
                 ax->setRange(lower, upper);
         }
     }
 
     // 5. Режим курсора
-    _cursorManager->setMode((CursorManager::Mode)settings.value("cursorMode",
+    _cursorManager->setMode((CursorManager::Mode)settings->value("cursorMode",
                                                                  (int)CursorManager::Mode::NoCursor).toInt());
 
     // 6. Статистика
-    _statsManager->setVisible(settings.value("statsVisible", false).toBool());
-    _statsManager->setShowOnlyVisibleRange(settings.value("statsOnlyVisibleRange", true).toBool());
+    _statsManager->setVisible(settings->value("statsVisible", false).toBool());
+    _statsManager->setShowOnlyVisibleRange(settings->value("statsOnlyVisibleRange", true).toBool());
 
     // 7. Пороговые линии
     QList<QCPAxis*> availableAxes;
@@ -276,13 +276,14 @@ void CustomPlotBase::loadAllSettings() {
     loadVerticalCursors();
 
     // Стили графиков будут применены при создании каждого графика через applySavedStyle().
-    settings.endGroup();
+    settings->endGroup();
 
     replot();
 }
 
 void CustomPlotBase::setCursorMode(CursorManager::Mode mode) {
     _cursorManager->setMode(mode);
+    this->saveAllSettings();
 }
 
 CursorManager::Mode CustomPlotBase::cursorMode() const {
@@ -291,6 +292,7 @@ CursorManager::Mode CustomPlotBase::cursorMode() const {
 
 void CustomPlotBase::setStatsVisible(bool visible) {
     _statsManager->setVisible(visible);
+    this->saveAllSettings();
 }
 
 bool CustomPlotBase::statsVisible() const {
@@ -299,6 +301,7 @@ bool CustomPlotBase::statsVisible() const {
 
 void CustomPlotBase::setStatsOnlyVisibleRange(bool onlyVisible) {
     _statsManager->setShowOnlyVisibleRange(onlyVisible);
+    this->saveAllSettings();
 }
 
 bool CustomPlotBase::statsOnlyVisibleRange() const {
@@ -408,29 +411,29 @@ void CustomPlotBase::updateThresholdLines() {
 }
 
 void CustomPlotBase::saveThresholdLines() {
-    QSettings settings;
-    settings.beginGroup(this->objectName());
-    settings.beginGroup("ThresholdLines");
-    settings.beginWriteArray("lines");
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
+    settings->beginGroup("ThresholdLines");
+    settings->beginWriteArray("lines");
     for (int i = 0; i < _thresholdLines.size(); ++i) {
-        settings.setArrayIndex(i);
-        _thresholdLines[i].saveSettings(settings, i);
+        settings->setArrayIndex(i);
+        _thresholdLines[i].saveSettings(*settings, i);
     }
-    settings.endArray();
-    settings.endGroup();
-    settings.endGroup();
+    settings->endArray();
+    settings->endGroup();
+    settings->endGroup();
 }
 
 void CustomPlotBase::loadThresholdLines(const QList<QCPAxis*>& availableAxes) {
     clearThresholdLines();
-    QSettings settings;
-    settings.beginGroup(this->objectName());
-    settings.beginGroup("ThresholdLines");
-    int size = settings.beginReadArray("lines");
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
+    settings->beginGroup("ThresholdLines");
+    int size = settings->beginReadArray("lines");
     for (int i = 0; i < size; ++i) {
-        settings.setArrayIndex(i);
+        settings->setArrayIndex(i);
         ThresholdLine tl;
-        if (tl.loadSettings(settings, i, availableAxes)) {
+        if (tl.loadSettings(*settings, i, availableAxes)) {
             // Создаём графические элементы
             auto* line = new QCPItemStraightLine(this);
             line->setPen(QPen(tl.color, tl.width, tl.style));
@@ -456,9 +459,9 @@ void CustomPlotBase::loadThresholdLines(const QList<QCPAxis*>& availableAxes) {
             _thresholdLines.append(tl);
         }
     }
-    settings.endArray();
-    settings.endGroup();
-    settings.endGroup();
+    settings->endArray();
+    settings->endGroup();
+    settings->endGroup();
     updateThresholdLines(); // установить правильные координаты
 }
 
@@ -526,29 +529,29 @@ void CustomPlotBase::updateCursorLabels() {
 }
 
 void CustomPlotBase::saveVerticalCursors() {
-    QSettings settings;
-    settings.beginGroup(this->objectName());
-    settings.beginGroup("VerticalCursors");
-    settings.beginWriteArray("cursors");
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
+    settings->beginGroup("VerticalCursors");
+    settings->beginWriteArray("cursors");
     for (int i = 0; i < _verticalCursors.size(); ++i) {
-        settings.setArrayIndex(i);
-        _verticalCursors[i].saveSettings(settings, i);
+        settings->setArrayIndex(i);
+        _verticalCursors[i].saveSettings(*settings, i);
     }
-    settings.endArray();
-    settings.endGroup();
-    settings.endGroup();
+    settings->endArray();
+    settings->endGroup();
+    settings->endGroup();
 }
 
 void CustomPlotBase::loadVerticalCursors() {
     clearVerticalCursors();
-    QSettings settings;
-    settings.beginGroup(this->objectName());
-    settings.beginGroup("VerticalCursors");
-    int size = settings.beginReadArray("cursors");
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
+    settings->beginGroup("VerticalCursors");
+    int size = settings->beginReadArray("cursors");
     for (int i = 0; i < size; ++i) {
-        settings.setArrayIndex(i);
+        settings->setArrayIndex(i);
         VerticalCursor vc;
-        if (vc.loadSettings(settings, i)) {
+        if (vc.loadSettings(*settings, i)) {
             // Создаём графические элементы
             auto* line = new QCPItemStraightLine(this);
             line->setPen(QPen(vc.color, vc.width, vc.style));
@@ -572,14 +575,15 @@ void CustomPlotBase::loadVerticalCursors() {
             _verticalCursors.append(vc);
         }
     }
-    settings.endArray();
-    settings.endGroup();
-    settings.endGroup();
+    settings->endArray();
+    settings->endGroup();
+    settings->endGroup();
 }
 
 void CustomPlotBase::move_legend(int pos) {
     this->axisRect()->insetLayout()->setInsetAlignment(0, (Qt::Alignment)pos);
     this->replot();
+    this->saveAllSettings();
 }
 
 void CustomPlotBase::mouse_press() {
@@ -761,6 +765,14 @@ void CustomPlotBase::savePlotExportData(const QByteArray& data,
 #endif
 }
 
+void CustomPlotBase::set_autorescale(bool autorescale) {
+    this->_autorescale = autorescale;
+    if (this->_autorescale) {
+        this->set_scale_home();
+    }
+    this->saveAllSettings();
+}
+
 void CustomPlotBase::set_scale_home() {
     // this->yAxis->rescale();
     // this->yAxis2->rescale();
@@ -785,6 +797,7 @@ void CustomPlotBase::set_legend_state(bool state) {
     this->_legend_state = state;
     this->legend->setVisible(state);
     this->replot();
+    this->saveAllSettings();
 }
 
 void CustomPlotBase::rescale(int index) {
@@ -859,18 +872,24 @@ void CustomPlotBase::export_pdf()
     }
 }
 
+#ifndef Q_OS_WASM
 void CustomPlotBase::contextMenuRequested(QPoint pos) {
-    QMenu *menu = new QMenu(this);
-    menu->setAttribute(Qt::WA_DeleteOnClose);
+    //QMenu *menu = new QMenu(this);
+    //menu->setAttribute(Qt::WA_DeleteOnClose);
+    if (m_contextMenu) {
+        m_contextMenu->deleteLater();
+    }
+    m_contextMenu = new QMenu(this);
+    QMenu *menu = m_contextMenu;
 
     // Если клик по легенде
     if (legend->selectTest(pos, false) >= 0) {
-        menu->addAction(tr("Верхний левый угол"),  [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignLeft)); });
-        menu->addAction(tr("Вверху по центру"),    [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignHCenter)); });
-        menu->addAction(tr("Верхний правый угол"), [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignRight)); });
-        menu->addAction(tr("Нижний правый угол"),  [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignRight)); });
-        menu->addAction(tr("Вниз по центру"),      [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignHCenter));});
-        menu->addAction(tr("Нижний левый угол"),   [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignLeft)); });
+        menu->addAction(tr("Верхний левый угол"),  this, [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignLeft)); });
+        menu->addAction(tr("Вверху по центру"),    this, [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignHCenter)); });
+        menu->addAction(tr("Верхний правый угол"), this, [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignRight)); });
+        menu->addAction(tr("Нижний правый угол"),  this, [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignRight)); });
+        menu->addAction(tr("Вниз по центру"),      this, [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignHCenter));});
+        menu->addAction(tr("Нижний левый угол"),   this, [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignLeft)); });
     } else {
         addScaleActions(menu);
 
@@ -889,9 +908,9 @@ void CustomPlotBase::contextMenuRequested(QPoint pos) {
 
         // Показать/скрыть легенду
         if (get_legend_state()) {
-            menu->addAction(tr("Скрыть легенду"), [this](){ set_legend_state(false); });
+            menu->addAction(tr("Скрыть легенду"), this, [this](){ set_legend_state(false); });
         } else {
-            menu->addAction(tr("Показать легенду"), [this](){ set_legend_state(true); });
+            menu->addAction(tr("Показать легенду"), this, [this](){ set_legend_state(true); });
         }
 
         // Общие подменю
@@ -912,10 +931,10 @@ void CustomPlotBase::contextMenuRequested(QPoint pos) {
         case CursorManager::Mode::HorizontalCursor: actHor->setChecked(true); break;
         case CursorManager::Mode::CrossCursor: actCross->setChecked(true); break;
         }
-        connect(actNo, &QAction::triggered, [this](){ setCursorMode(CursorManager::Mode::NoCursor); });
-        connect(actVert, &QAction::triggered, [this](){ setCursorMode(CursorManager::Mode::VerticalCursor); });
-        connect(actHor, &QAction::triggered, [this](){ setCursorMode(CursorManager::Mode::HorizontalCursor); });
-        connect(actCross, &QAction::triggered, [this](){ setCursorMode(CursorManager::Mode::CrossCursor); });
+        connect(actNo, &QAction::triggered,     this, [this](){ setCursorMode(CursorManager::Mode::NoCursor); });
+        connect(actVert, &QAction::triggered,   this, [this](){ setCursorMode(CursorManager::Mode::VerticalCursor); });
+        connect(actHor, &QAction::triggered,    this, [this](){ setCursorMode(CursorManager::Mode::HorizontalCursor); });
+        connect(actCross, &QAction::triggered,  this, [this](){ setCursorMode(CursorManager::Mode::CrossCursor); });
 
         // Статистика
         QMenu *statsMenu = menu->addMenu(tr("Статистика"));
@@ -925,8 +944,8 @@ void CustomPlotBase::contextMenuRequested(QPoint pos) {
         QAction *actStatsVisible = statsMenu->addAction(tr("Только по видимой области"));
         actStatsVisible->setCheckable(true);
         actStatsVisible->setChecked(statsOnlyVisibleRange());
-        connect(actStatsOn, &QAction::triggered, [this](bool on){ setStatsVisible(on); });
-        connect(actStatsVisible, &QAction::triggered, [this](bool on){ setStatsOnlyVisibleRange(on); });
+        connect(actStatsOn, &QAction::triggered,        this, [this](bool on){ setStatsVisible(on); });
+        connect(actStatsVisible, &QAction::triggered,   this, [this](bool on){ setStatsOnlyVisibleRange(on); });
 
         // Экспорт
         QMenu *exportMenu = menu->addMenu(tr("Экспорт"));
@@ -936,6 +955,144 @@ void CustomPlotBase::contextMenuRequested(QPoint pos) {
     }
     menu->popup(mapToGlobal(pos));
 }
+#endif
+
+#ifdef Q_OS_WASM
+void CustomPlotBase::contextMenuRequested(QPoint pos)
+{
+    if (m_contextMenu) {
+        m_contextMenu->deleteLater();
+    }
+    m_contextMenu = new QMenu(this);
+    QMenu *menu = m_contextMenu;
+
+    // Если клик по легенде
+    if (legend->selectTest(pos, false) >= 0) {
+        menu->addAction(tr("Верхний левый угол"),  this, [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignLeft)); });
+        menu->addAction(tr("Вверху по центру"),    this, [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignHCenter)); });
+        menu->addAction(tr("Верхний правый угол"), this, [this](){ move_legend((int)(Qt::AlignTop|Qt::AlignRight)); });
+        menu->addAction(tr("Нижний правый угол"),  this, [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignRight)); });
+        menu->addAction(tr("Вниз по центру"),      this, [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignHCenter));});
+        menu->addAction(tr("Нижний левый угол"),   this, [this](){ move_legend((int)(Qt::AlignBottom|Qt::AlignLeft)); });
+        menu->popup(mapToGlobal(pos));
+        return;
+    }
+
+    // ── Секция: Масштаб ──
+    menu->addSection(tr("Масштаб"));
+    if (get_autorescale()) {
+        menu->addAction(tr("Выключить автомасштаб"), this, [this](){ set_autorescale(false); });
+    } else {
+        menu->addAction(tr("Включить автомасштаб"), this, [this](){ set_autorescale(true); });
+    }
+    menu->addAction(tr("Сбросить масштаб"), this, &CustomPlotBase::set_scale_home);
+
+    QAction *zoomAction = menu->addAction(tr("Режим \"Лупа\""));
+    zoomAction->setCheckable(true);
+    zoomAction->setChecked(_zoomRectMode);
+    connect(zoomAction, &QAction::toggled, this, [this](bool enabled) {
+        _zoomRectMode = enabled;
+        if (enabled) {
+            setSelectionRectMode(QCP::srmZoom);
+            setCursor(Qt::CrossCursor);
+        } else {
+            setSelectionRectMode(QCP::srmNone);
+            setCursor(Qt::ArrowCursor);
+        }
+    });
+
+    // Оси
+    QList<QCPAxis*> visibleAxes;
+    visibleAxes << xAxis << yAxis;
+    for (QCPAxis* ax : _rightAxes) {
+        if (ax && ax->visible())
+            visibleAxes << ax;
+    }
+    for (QCPAxis* ax : visibleAxes) {
+        QString label;
+        if (ax == xAxis)
+            label = tr("Диапазон оси X (%1)...").arg(ax->label());
+        else if (ax == yAxis)
+            label = tr("Диапазон оси Y (%1)...").arg(ax->label());
+        else
+            label = tr("Диапазон правой оси (%1)...").arg(ax->label());
+        menu->addAction(label, this, [this, ax]() {
+            showAxisRangeDialog(ax);
+        });
+    }
+
+    // ── Секция: Графики и легенда ──
+    menu->addSection(tr("Графики"));
+    addGraphSpecificActions(menu);
+
+    if (selectedGraphs().size() == 1) {
+        QCPGraph *selected = selectedGraphs().first();
+        menu->addAction(tr("Настроить стиль графика..."), this, [this, selected]() {
+            showStyleDialog(selected);
+        });
+    }
+
+    if (get_legend_state()) {
+        menu->addAction(tr("Скрыть легенду"), this, [this](){ set_legend_state(false); });
+    } else {
+        menu->addAction(tr("Показать легенду"), this, [this](){ set_legend_state(true); });
+    }
+
+    // ── Секция: Пороги ──
+    menu->addSection(tr("Пороги"));
+    menu->addAction(tr("Добавить пороговую линию..."), this, &CustomPlotBase::showAddThresholdDialog);
+    for (int i = 0; i < _thresholdLines.size(); ++i) {
+        const QString desc = _thresholdLines[i].text.isEmpty()
+        ? QString("Y = %1").arg(_thresholdLines[i].value)
+        : _thresholdLines[i].text;
+        menu->addAction(tr("Редактировать порог %1...").arg(desc),
+                        this, [this, i]() { showEditThresholdDialog(i); });
+        menu->addAction(tr("Удалить порог %1").arg(desc),
+                        this, [this, i]() { removeThresholdLine(i); });
+    }
+
+    // ── Секция: Курсор ──
+    menu->addSection(tr("Курсор"));
+    QAction *actNo    = menu->addAction(tr("Курсор: Выключен"));
+    QAction *actVert  = menu->addAction(tr("Курсор: Вертикальный"));
+    QAction *actHor   = menu->addAction(tr("Курсор: Горизонтальный"));
+    QAction *actCross = menu->addAction(tr("Курсор: Перекрестие"));
+    actNo->setCheckable(true);   actVert->setCheckable(true);
+    actHor->setCheckable(true);  actCross->setCheckable(true);
+    QActionGroup *cursorGroup = new QActionGroup(menu);
+    cursorGroup->addAction(actNo);  cursorGroup->addAction(actVert);
+    cursorGroup->addAction(actHor); cursorGroup->addAction(actCross);
+    switch (_cursorManager->mode()) {
+    case CursorManager::Mode::NoCursor:         actNo->setChecked(true);    break;
+    case CursorManager::Mode::VerticalCursor:   actVert->setChecked(true);  break;
+    case CursorManager::Mode::HorizontalCursor: actHor->setChecked(true);   break;
+    case CursorManager::Mode::CrossCursor:      actCross->setChecked(true); break;
+    }
+    connect(actNo,    &QAction::triggered, this, [this](){ setCursorMode(CursorManager::Mode::NoCursor); });
+    connect(actVert,  &QAction::triggered, this, [this](){ setCursorMode(CursorManager::Mode::VerticalCursor); });
+    connect(actHor,   &QAction::triggered, this, [this](){ setCursorMode(CursorManager::Mode::HorizontalCursor); });
+    connect(actCross, &QAction::triggered, this, [this](){ setCursorMode(CursorManager::Mode::CrossCursor); });
+
+    // ── Секция: Статистика ──
+    menu->addSection(tr("Статистика"));
+    QAction *actStatsOn = menu->addAction(tr("Показывать статистику"));
+    actStatsOn->setCheckable(true);
+    actStatsOn->setChecked(statsVisible());
+    QAction *actStatsVisible = menu->addAction(tr("Статистика только по видимой области"));
+    actStatsVisible->setCheckable(true);
+    actStatsVisible->setChecked(statsOnlyVisibleRange());
+    connect(actStatsOn,      &QAction::triggered, this, [this](bool on){ setStatsVisible(on); });
+    connect(actStatsVisible, &QAction::triggered, this, [this](bool on){ setStatsOnlyVisibleRange(on); });
+
+    // ── Секция: Экспорт ──
+    menu->addSection(tr("Экспорт"));
+    menu->addAction(tr("Экспортировать график в CSV"), this, &CustomPlotBase::export_csv);
+    menu->addAction(tr("Экспортировать график в PNG"), this, &CustomPlotBase::export_png);
+    menu->addAction(tr("Экспортировать график в PDF"), this, &CustomPlotBase::export_pdf);
+
+    menu->popup(mapToGlobal(pos));
+}
+#endif
 
 QColor CustomPlotBase::defaultGraphColor(int index) const {
     return (index < PEN_COLOR_EXT_v.size()) ? QColor(PEN_COLOR_EXT_v[index])
@@ -958,32 +1115,32 @@ void CustomPlotBase::applySavedStyle(QCPGraph* graph, const QString& styleKey) {
 }
 
 void CustomPlotBase::saveStyle(const QString& styleKey, const GraphStyle& style) {
-    QSettings settings;
-    settings.beginGroup(this->objectName());
-    settings.beginGroup("GraphStyles");
-    settings.setValue(styleKey + "_color", style.color);
-    settings.setValue(styleKey + "_width", style.width);
-    settings.setValue(styleKey + "_lineStyle", (int)style.lineStyle);
-    settings.setValue(styleKey + "_penStyle", (int)style.penStyle);
-    settings.endGroup();
-    settings.endGroup();
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
+    settings->beginGroup("GraphStyles");
+    settings->setValue(styleKey + "_color", style.color);
+    settings->setValue(styleKey + "_width", style.width);
+    settings->setValue(styleKey + "_lineStyle", (int)style.lineStyle);
+    settings->setValue(styleKey + "_penStyle", (int)style.penStyle);
+    settings->endGroup();
+    settings->endGroup();
 }
 
 GraphStyle CustomPlotBase::loadStyle(const QString& styleKey, int colorIndex) const {
-    QSettings settings;
-    settings.beginGroup(this->objectName());
-    settings.beginGroup("GraphStyles");
+    auto settings = CoreConfig::createConfigSettings();
+    settings->beginGroup(this->objectName());
+    settings->beginGroup("GraphStyles");
     GraphStyle style;
-    style.color = settings.value(styleKey + "_color", defaultGraphColor(colorIndex)).value<QColor>();
-    style.width = settings.value(styleKey + "_width", defaultGraphWidth()).toInt();
+    style.color = settings->value(styleKey + "_color", defaultGraphColor(colorIndex)).value<QColor>();
+    style.width = settings->value(styleKey + "_width", defaultGraphWidth()).toInt();
     style.lineStyle = static_cast<QCPGraph::LineStyle>(
-        settings.value(styleKey + "_lineStyle", (int)defaultGraphLineStyle()).toInt()
+        settings->value(styleKey + "_lineStyle", (int)defaultGraphLineStyle()).toInt()
         );
     style.penStyle = static_cast<Qt::PenStyle>(
-        settings.value(styleKey + "_penStyle", (int)defaultGraphPenStyle()).toInt()
+        settings->value(styleKey + "_penStyle", (int)defaultGraphPenStyle()).toInt()
         );
-    settings.endGroup();
-    settings.endGroup();
+    settings->endGroup();
+    settings->endGroup();
     return style;
 }
 
@@ -1079,9 +1236,9 @@ void CustomPlotBase::addScaleActions(QMenu *menu) {
     QMenu *scaleMenu = menu->addMenu(tr("Масштаб"));
     // Автомасштаб
     if (get_autorescale()) {
-        scaleMenu->addAction(tr("Выключить автомасштаб"), [this](){ set_autorescale(false); });
+        scaleMenu->addAction(tr("Выключить автомасштаб"), this, [this](){ set_autorescale(false); });
     } else {
-        scaleMenu->addAction(tr("Включить автомасштаб"), [this](){ set_autorescale(true); });
+        scaleMenu->addAction(tr("Включить автомасштаб"), this, [this](){ set_autorescale(true); });
     }
 
     QAction *resetScale = scaleMenu->addAction(tr("Сбросить масштаб"));
@@ -1217,6 +1374,7 @@ void CustomPlotBase::showAxisRangeDialog(QCPAxis* axis)
                     safeAxis->setRange(lower, upper);
             }
             self->replot();
+            self->saveAllSettings();
         });
     } else {
         auto *minSpin = new QDoubleSpinBox(rangeWidget);
@@ -1248,6 +1406,7 @@ void CustomPlotBase::showAxisRangeDialog(QCPAxis* axis)
                     safeAxis->setRange(lower, upper);
             }
             self->replot();
+            self->saveAllSettings();
         });
     }
 

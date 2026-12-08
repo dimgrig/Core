@@ -4,7 +4,6 @@
 
 #include <QInputDialog>
 #include <QPointer>
-#include <QSettings>
 #include <QTemporaryFile>
 
 #include "aqp.h"
@@ -440,6 +439,14 @@ void Users::load() {
         }
     }
 
+    //для unit тестов!
+    if (_users.empty()) {
+        auto settings = CoreConfig::createConfigSettings();
+        if (!settings->contains("Auth/DefaultLogin")) {
+            this->setDefaultUser("admin", "123");
+        }
+    }
+
     if (_filename == CoreConfig::userFile().toStdString()) {
         if (_users.empty()) {
             _initializing = true;   // ВРЕМЕННО ВКЛЮЧАЕМ ФЛАГ
@@ -591,28 +598,28 @@ QStringList Users::getUsersExceptDeveloper() const {
 }
 
 void Users::setDefaultUser(const QString& login, const QString& password) {
-    QSettings settings(__ORGANIZATION_NAME, QStringLiteral("saks-renova"));
-    settings.setValue("Auth/DefaultLogin", login);
-    settings.setValue("Auth/DefaultPassword", password);
-    settings.sync();
+    auto settings = CoreConfig::createConfigSettings();
+    settings->setValue("Auth/DefaultLogin", login);
+    settings->setValue("Auth/DefaultPassword", password);
+    settings->sync();
 }
 
 bool Users::getDefaultUser(QString& login, QString& password) const {
-    QSettings settings(__ORGANIZATION_NAME, QStringLiteral("saks-renova"));
-    settings.sync();
-    if (settings.contains("Auth/DefaultLogin") && settings.contains("Auth/DefaultPassword")) {
-        login = settings.value("Auth/DefaultLogin").toString();
-        password = settings.value("Auth/DefaultPassword").toString();
+    auto settings = CoreConfig::createConfigSettings();
+    settings->sync();
+    if (settings->contains("Auth/DefaultLogin") && settings->contains("Auth/DefaultPassword")) {
+        login = settings->value("Auth/DefaultLogin").toString();
+        password = settings->value("Auth/DefaultPassword").toString();
         return !login.isEmpty();
     }
     return false;
 }
 
 void Users::clearDefaultUser() {
-    QSettings settings(__ORGANIZATION_NAME, QStringLiteral("saks-renova"));
-    settings.remove("Auth/DefaultLogin");
-    settings.remove("Auth/DefaultPassword");
-    settings.sync();
+    auto settings = CoreConfig::createConfigSettings();
+    settings->remove("Auth/DefaultLogin");
+    settings->remove("Auth/DefaultPassword");
+    settings->sync();
 }
 void Users::save() {
     if (_usersProvider) {

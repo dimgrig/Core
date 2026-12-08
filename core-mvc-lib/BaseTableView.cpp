@@ -13,7 +13,6 @@
 #include <QFileDialog>
 #include <QPdfWriter>
 #include <QPointer>
-#include <QSettings>
 #include <QTextDocument>
 
 #include "aqp.h"
@@ -197,16 +196,11 @@ void BaseTableView::save_settings()
     if (state.isEmpty())
         return;
 
-#ifdef Q_OS_WASM
-    QSettings settings(QSettings::NativeFormat, QSettings::UserScope,
-                       __ORGANIZATION_NAME, qApp->applicationName());
-#else
-    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
-#endif
+    auto settings = CoreConfig::createConfigSettings();
 
     const QString key = QString("%1/header_state").arg(objectName());
-    settings.setValue(key, state);
-    settings.sync();
+    settings->setValue(key, state);
+    settings->sync();
 }
 
 void BaseTableView::restore_settings()
@@ -216,15 +210,10 @@ void BaseTableView::restore_settings()
     if (objectName().isEmpty() || !horizontalHeader())
         return;
 
-#ifdef Q_OS_WASM
-    QSettings settings(QSettings::NativeFormat, QSettings::UserScope,
-                       __ORGANIZATION_NAME, qApp->applicationName());
-#else
-    QSettings settings(__ORGANIZATION_NAME, qApp->applicationName());
-#endif
+    auto settings = CoreConfig::createConfigSettings();
 
     const QString key = QString("%1/header_state").arg(objectName());
-    const QByteArray state = settings.value(key).toByteArray();
+    const QByteArray state = settings->value(key).toByteArray();
 
     if (!state.isEmpty()) {
         // Временно блокируем таймер, чтобы восстановление не триггерило лишнюю запись

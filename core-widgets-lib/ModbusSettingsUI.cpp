@@ -3,7 +3,6 @@
 
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QSettings>
 #include <QPointer>
 #include <QToolButton>
 
