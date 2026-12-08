@@ -366,6 +366,10 @@ QDoubleSpinBox* ModbusRegistersViewWidget::createDoubleSpinBox(const RegisterInf
                 this, [this, regName](double val) {
                     emit registerValueChanged(regName, val);
                 });
+        connect(dsb, &QDoubleSpinBox::editingFinished,
+                this, [dsb]() {
+                    dsb->setProperty("baseMean", dsb->value());
+                });
     }
     return dsb;
 }
@@ -466,6 +470,8 @@ QLineEdit* ModbusRegistersViewWidget::createLineEdit(const RegisterInfo& info)
 
 void ModbusRegistersViewWidget::initDefaultServerValues()
 {
+    resetRandomizationBase();
+
     int cnt = 1;
     for (auto* cb : m_diChecks) {
         if (!cb) continue;
@@ -526,15 +532,25 @@ void ModbusRegistersViewWidget::initDefaultServerValues()
 void ModbusRegistersViewWidget::applyRandomization(double skoPercent)
 {
     if (skoPercent <= 0.0) return;
+
     auto perturb = [skoPercent](std::vector<QDoubleSpinBox*>& spins) {
         for (auto* dsb : spins) {
             if (!dsb) continue;
-            const double v = dsb->value();
-            const double delta = skoPercent * std::abs(v) / 100.0;
-            if (delta == 0.0) continue;
-            dsb->setValue(v + Random::get(-delta, delta));
+
+            QVariant baseProp = dsb->property("baseMean");
+            if (!baseProp.isValid()) {
+                baseProp = dsb->value();
+                dsb->setProperty("baseMean", baseProp);
+            }
+            const double baseMean = baseProp.toDouble();
+            const double minStdDev = (dsb->decimals() > 0) ? dsb->singleStep() : 0.01;
+            const double stdDev = std::max(skoPercent * std::abs(baseMean) / 100.0, minStdDev);
+
+            const double noisyVal = Random::generateNormalNoise(baseMean, stdDev);
+            dsb->setValue(std::clamp(noisyVal, dsb->minimum(), dsb->maximum()));
         }
     };
+
     perturb(m_irDoubleSpins);
     perturb(m_hrDoubleSpins);
 }
@@ -569,12 +585,18 @@ void ModbusRegistersViewWidget::emitAllCurrentValues()
         QString n = dsb->objectName();
         n.remove(QStringLiteral("dsb_"));
         emit registerValueChanged(n, dsb->value());
+        connect(dsb, &QDoubleSpinBox::editingFinished, this, [dsb]() {
+            dsb->setProperty("baseMean", dsb->value());
+        });
     }
     for (auto* dsb : m_hrDoubleSpins) {
         if (!dsb) continue;
         QString n = dsb->objectName();
         n.remove(QStringLiteral("dsb_"));
         emit registerValueChanged(n, dsb->value());
+        connect(dsb, &QDoubleSpinBox::editingFinished, this, [dsb]() {
+            dsb->setProperty("baseMean", dsb->value());
+        });
     }
     for (auto* le : m_irLineEdits) {
         if (!le) continue;
@@ -622,6 +644,16 @@ void ModbusRegistersViewWidget::setRegisterFromUnit(const QString& registerName,
     const QVariant val = ModbusDataConverter::registersToVariant(
         mdu.values(), registerName, dataType, format, scale);
     setRegisterValue(registerName, val);
+}
+
+void ModbusRegistersViewWidget::resetRandomizationBase()
+{
+    for (auto* dsb : m_irDoubleSpins) {
+        if (dsb) dsb->setProperty("baseMean", QVariant());
+    }
+    for (auto* dsb : m_hrDoubleSpins) {
+        if (dsb) dsb->setProperty("baseMean", QVariant());
+    }
 }
 
 QModbusDataUnit::RegisterType ModbusRegistersViewWidget::getRegisterType(const QString& name) const

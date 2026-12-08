@@ -77,6 +77,7 @@ public:
     void setRegisterValues(const std::map<int, std::map<QString, QModbusDataUnit>>& mdum, BytesFormat format = BigEndian);
 
     void emitAllCurrentValues();
+
 public slots:
     /// Программное обновление значения виджета без повторного испускания сигнала изменения
     void setRegisterValue(const QString& registerName, const QVariant& value);
@@ -84,6 +85,7 @@ public slots:
                              const QModbusDataUnit& mdu,
                              BytesFormat format = BigEndian);
 
+    void resetRandomizationBase();
 signals:
     void widgetsCleared();
     void widgetsCreated();

@@ -2,6 +2,8 @@
 #define RANDOM_H
 
 #include <random>
+#include <algorithm>
+#include <cmath>
 
 namespace details
 {
@@ -52,6 +54,21 @@ public:
     }
 
     std::mt19937& engine() { return m_mt; }
+
+
+    static double generateNormalNoise(double baseMean, double stdDev)
+    {
+        static thread_local std::mt19937 gen{std::random_device{}()};
+        if (stdDev <= 0.0) {
+            return baseMean;
+        }
+
+        std::normal_distribution<double> dist(baseMean, stdDev);
+        const double sample = dist(gen);
+
+        // Ограничиваем редкие выбросы правилом 3 сигм
+        return std::clamp(sample, baseMean - 3.0 * stdDev, baseMean + 3.0 * stdDev);
+    }
 
 protected:
     static Random& instance()
