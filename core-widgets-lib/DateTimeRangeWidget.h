@@ -1,6 +1,7 @@
 #ifndef DATETIMERANGEWIDGET_H
 #define DATETIMERANGEWIDGET_H
 
+#include <QCheckBox>
 #include <QDateTimeEdit>
 #include <QPushButton>
 #include <QTextCharFormat>
@@ -14,26 +15,25 @@ class CORE_WIDGETS_LIB_EXPORT DateTimeRangeWidget : public QWidget {
 public:
     DateTimeRangeWidget(QWidget* parent = nullptr);
 
-    // Сбросить выделение
     void resetSelection();
 
-    // Получить выбранные даты
-    QDateTime startDateTime() const { return m_startEdit->dateTime(); }
-    QDateTime endDateTime() const { return m_endEdit->dateTime(); }
+    QDateTime startDateTime() const { return m_startCheck->isChecked() ? m_startEdit->dateTime() : QDateTime(); }
+    QDateTime endDateTime() const { return m_endCheck->isChecked() ? m_endEdit->dateTime() : QDateTime(); }
 
-    void set_format(QString format) {_format = format;};
-    QString get_format() const {return _format;};
+    void set_format(QString format) { _format = format; }
+    QString get_format() const { return _format; }
+
 signals:
     void selectionChanged(const QDateTime& start, const QDateTime& end);
+
 public slots:
     void setSelection(const QDateTime& start, const QDateTime& end);
+
 private:
-
-    QDateTimeEdit *m_startEdit;
-    QDateTimeEdit *m_endEdit;
-
-    // QPushButton *m_applyButton;
-    // QPushButton *m_resetButton;
+    QCheckBox *m_startCheck = nullptr;
+    QCheckBox *m_endCheck = nullptr;
+    QDateTimeEdit *m_startEdit = nullptr;
+    QDateTimeEdit *m_endEdit = nullptr;
 
     QString _format = DATE_TIME_FORMAT_WITHOUT_MS;
 };

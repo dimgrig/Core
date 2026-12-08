@@ -1,69 +1,70 @@
 #include "DateTimeRangeWidget.h"
 
 #include <QHBoxLayout>
-#include <QLabel>
+#include <QVBoxLayout>
 
 #include "Logger.h"
 
 DateTimeRangeWidget::DateTimeRangeWidget(QWidget* parent) :
     QWidget(parent)
 {
-    m_startEdit = new QDateTimeEdit(this);
-    m_endEdit = new QDateTimeEdit(this);
+    m_startCheck = new QCheckBox(tr("Начало:"), this);
+    m_endCheck   = new QCheckBox(tr("Конец:"), this);
 
-    // Настройка формата отображения
+    m_startEdit = new QDateTimeEdit(this);
+    m_endEdit   = new QDateTimeEdit(this);
+
     m_startEdit->setDisplayFormat(_format);
     m_endEdit->setDisplayFormat(_format);
 
-    // Включаем календарь
     m_startEdit->setCalendarPopup(true);
     m_endEdit->setCalendarPopup(true);
 
-    // Устанавливаем время по умолчанию (начало сегодня, конец сегодня+1)
     QDateTime now = QDateTime::currentDateTime();
     m_startEdit->setDateTime(now.addDays(-1));
     m_endEdit->setDateTime(now);
+
+    m_startCheck->setChecked(true);
+    m_endCheck->setChecked(true);
+
+    connect(m_startCheck, &QCheckBox::toggled, m_startEdit, &QWidget::setEnabled);
+    connect(m_endCheck, &QCheckBox::toggled, m_endEdit, &QWidget::setEnabled);
 
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(5, 5, 5, 5);
 
     QHBoxLayout *startLayout = new QHBoxLayout();
-    startLayout->addWidget(new QLabel("Начало:", this));
+    startLayout->addWidget(m_startCheck);
     startLayout->addWidget(m_startEdit);
     mainLayout->addLayout(startLayout);
 
     QHBoxLayout *endLayout = new QHBoxLayout();
-    endLayout->addWidget(new QLabel("Конец:", this));
+    endLayout->addWidget(m_endCheck);
     endLayout->addWidget(m_endEdit);
     mainLayout->addLayout(endLayout);
-
-    // m_applyButton = new QPushButton("Применить", this);
-    // m_resetButton = new QPushButton("Сбросить", this);
-
-    // QHBoxLayout *buttonLayout = new QHBoxLayout();
-    // buttonLayout->addWidget(m_applyButton);
-    // buttonLayout->addWidget(m_resetButton);
-    // mainLayout->addLayout(buttonLayout);
-
-    // // Соединения
-    // connect(m_applyButton, &QPushButton::clicked, [this]() {
-    //     emit selectionChanged(m_startEdit->dateTime(), m_endEdit->dateTime());
-    // });
-
-    // connect(m_resetButton, &QPushButton::clicked, this, &DateTimeRangeWidget::resetSelection);
 }
 
-// Сбросить выделение
 void DateTimeRangeWidget::resetSelection() {
-    // Сброс: очищаем или устанавливаем пустые QDateTime (невалидные)
-    m_startEdit->setDateTime(QDateTime());
-    m_endEdit->setDateTime(QDateTime());
+    m_startCheck->setChecked(false);
+    m_endCheck->setChecked(false);
     emit selectionChanged(QDateTime(), QDateTime());
 }
 
 void DateTimeRangeWidget::setSelection(const QDateTime& start, const QDateTime& end) {
-    if (start.isValid())
+    if (!start.isValid() && !end.isValid()) {
+        // Фильтр не задан — оставляем оба чекбокса включёнными со значениями по умолчанию
+        m_startCheck->setChecked(true);
+        m_endCheck->setChecked(true);
+        return;
+    }
+
+    m_startCheck->setChecked(start.isValid());
+    if (start.isValid()) {
         m_startEdit->setDateTime(start);
-    if (end.isValid())
+    }
+
+    m_endCheck->setChecked(end.isValid());
+    if (end.isValid()) {
         m_endEdit->setDateTime(end);
+    }
 }
