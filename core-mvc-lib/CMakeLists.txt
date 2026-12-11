@@ -16,6 +16,7 @@ target_sources(core-mvc-lib PRIVATE
     BaseSqlRelationalTableModel.cpp
     BaseTableModel.cpp
     BaseTableView.cpp
+    BaseVirtualTableModel.cpp
     CleanupManager.cpp
     Completer.cpp
     DateDelegate.cpp
@@ -24,6 +25,10 @@ target_sources(core-mvc-lib PRIVATE
     EditBar.cpp
     EnumFilterWidget.cpp
     FilterHeader.cpp
+    JournalCategoriesTableModel.cpp
+    JournalController.cpp
+    JournalTableModel.cpp
+    JournalTableView.cpp
     LineEditDelegate.cpp
     ListEditDelegate.cpp
     LogLevelDelegate.cpp
@@ -44,6 +49,7 @@ target_sources(core-mvc-lib PRIVATE
     BaseSqlRelationalTableModel.h
     BaseTableModel.h
     BaseTableView.h
+    BaseVirtualTableModel.h
     CleanupManager.h
     Completer.h
     DateDelegate.h
@@ -52,6 +58,10 @@ target_sources(core-mvc-lib PRIVATE
     EditBar.h
     EnumFilterWidget.h
     FilterHeader.h
+    JournalCategoriesTableModel.h
+    JournalController.h
+    JournalTableModel.h
+    JournalTableView.h
     LineEditDelegate.h
     ListEditDelegate.h
     LogLevelDelegate.h
@@ -70,4 +80,3 @@ target_sources(core-mvc-lib PRIVATE
     ValueListDelegate.h
     core-mvc-lib-global.h
 )
-
