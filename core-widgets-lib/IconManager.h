@@ -82,6 +82,7 @@ private:
 #define ICON_EXIT                   IconManager::getIcon(":/icons/exit.svg")
 #define ICON_SETTINGS               IconManager::getIcon(":/icons/settings.svg")
 #define ICON_PRINT                  IconManager::getIcon(":/icons/print.svg")
+#define ICON_IMPORT                 IconManager::getIcon(":/icons/import.svg")
 #define ICON_EXPORT                 IconManager::getIcon(":/icons/export.svg")
 #define ICON_REPORT                 IconManager::getIcon(":/icons/report.svg")
 

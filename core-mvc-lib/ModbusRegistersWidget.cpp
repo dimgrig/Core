@@ -44,16 +44,16 @@ void ModbusRegistersWidget::setupUI()
     _modbus_edit_bar->setButtonVisible(EditBar::Button::Delete, true);
     _modbus_edit_bar->setButtonVisible(EditBar::Button::Save, true);
     _modbus_edit_bar->setButtonVisible(EditBar::Button::Print, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Export, false);
+    _modbus_edit_bar->setButtonVisible(EditBar::Button::Import, true);
+    _modbus_edit_bar->setButtonVisible(EditBar::Button::Export, true);
+    _modbus_edit_bar->setButtonVisible(EditBar::Button::Report, false);
     _modbus_edit_bar->setButtonVisible(EditBar::Button::Cancel, false);
     _modbus_edit_bar->setButtonVisible(EditBar::Button::Ok, false);
+    _modbus_edit_bar->setButtonVisible(EditBar::Button::RunAll, false);
     _modbus_edit_bar->setButtonVisible(EditBar::Button::Custom1, false);
     _modbus_edit_bar->setButtonVisible(EditBar::Button::Custom2, false);
     _modbus_edit_bar->setButtonVisible(EditBar::Button::Custom3, false);
     _modbus_edit_bar->disable_separators();
-
-    _btnImport = new QPushButton(tr("Импорт (JSON/CSV)"), this);
-    _btnExport = new QPushButton(tr("Экспорт (JSON/CSV)"), this);
 
     _modbus_table_model = new JsonTableModel(ModbusRegister::tableHeaderSpec(), this);
     _modbus_table_model->set_editable(true);
@@ -73,8 +73,6 @@ void ModbusRegistersWidget::setupUI()
     QHBoxLayout *topBarLayout = new QHBoxLayout();
     topBarLayout->addWidget(_modbus_edit_bar);
     topBarLayout->addStretch();
-    topBarLayout->addWidget(_btnImport);
-    topBarLayout->addWidget(_btnExport);
 
     modbus_table_view_l->addLayout(topBarLayout);
     modbus_table_view_l->addWidget(_modbus_table_view);
@@ -122,8 +120,8 @@ void ModbusRegistersWidget::connect_signal_slot()
     });
     connect(_modbus_table_view, &BaseEditTableView::save, _modbus_edit_bar->tb_save, &QToolButton::click);
 
-    connect(_btnImport, &QPushButton::clicked, this, &ModbusRegistersWidget::importRegisters);
-    connect(_btnExport, &QPushButton::clicked, this, &ModbusRegistersWidget::exportRegisters);
+    connect(_modbus_edit_bar->tb_import, &QToolButton::clicked, this, &ModbusRegistersWidget::importRegisters);
+    connect(_modbus_edit_bar->tb_export, &QToolButton::clicked, this, &ModbusRegistersWidget::exportRegisters);
 
     connect(_json_editor, &JsonEditorWidget::applyRequested, this, [this](const QString&) {
         _modbus_table_model->save();

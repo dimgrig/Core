@@ -37,9 +37,6 @@ private:
     ModbusRegTableView *_modbus_table_view = nullptr;
     JsonEditorWidget *_json_editor = nullptr;
     EditBar *_modbus_edit_bar = nullptr;
-
-    QPushButton *_btnImport = nullptr;
-    QPushButton *_btnExport = nullptr;
 };
 
 #endif // CORE_MODBUS_REGISTERS_WIDGET_H

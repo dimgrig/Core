@@ -24,9 +24,12 @@ public:
         Delete,
         Save,
         Print,
+        Import,
         Export,
+        Report,
         Cancel,
         Ok,
+        RunAll,
         Custom1,
         Custom2,
         Custom3
@@ -49,9 +52,12 @@ public:
     QToolButton *tb_delete = new QToolButton(this);
     QToolButton *tb_save = new QToolButton(this);
     QToolButton *tb_print = new QToolButton(this);
+    QToolButton *tb_import = new QToolButton(this);
     QToolButton *tb_export = new QToolButton(this);
+    QToolButton *tb_report = new QToolButton(this);
     QToolButton *tb_cancel = new QToolButton(this);
     QToolButton *tb_ok = new QToolButton(this);
+    QToolButton *tb_run_all = new QToolButton(this);
     QToolButton *tb_custom1 = new QToolButton(this);
     QToolButton *tb_custom2 = new QToolButton(this);
     QToolButton *tb_custom3 = new QToolButton(this);

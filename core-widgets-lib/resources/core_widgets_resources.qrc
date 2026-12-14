@@ -95,6 +95,7 @@
         <file>mode_running.svg</file>
         <file>mode_waiting.svg</file>
         <file>undefined.svg</file>
+        <file>import.svg</file>
     </qresource>
     <qresource prefix="/bg"/>
 </RCC>

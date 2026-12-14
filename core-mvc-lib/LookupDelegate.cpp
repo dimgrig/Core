@@ -139,9 +139,12 @@ QWidget* LookupDelegate::createEditor(QWidget *parent, const QStyleOptionViewIte
         edit_bar->setButtonVisible(EditBar::Button::Delete, true);
         edit_bar->setButtonVisible(EditBar::Button::Save, true);
         edit_bar->setButtonVisible(EditBar::Button::Print, false);
+        edit_bar->setButtonVisible(EditBar::Button::Import, false);
         edit_bar->setButtonVisible(EditBar::Button::Export, false);
+        edit_bar->setButtonVisible(EditBar::Button::Report, false);
         edit_bar->setButtonVisible(EditBar::Button::Cancel, true);
-        edit_bar->setButtonVisible(EditBar::Button::Ok, true);
+        edit_bar->setButtonVisible(EditBar::Button::Ok, true);        
+        edit_bar->setButtonVisible(EditBar::Button::RunAll, false);
         edit_bar->setButtonVisible(EditBar::Button::Custom1, false);
         edit_bar->setButtonVisible(EditBar::Button::Custom2, false);
         edit_bar->setButtonVisible(EditBar::Button::Custom3, false);
