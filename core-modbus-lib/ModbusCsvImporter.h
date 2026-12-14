@@ -29,24 +29,43 @@ CORE_MODBUS_LIB_EXPORT void ModbusCsvImporterTest();
 
 class CORE_MODBUS_LIB_EXPORT ModbusCsvImporter {
 public:
-    // Разбирает CSV-файл (разделитель ';', все поля в кавычках).
-    // При ошибке возвращает пустой список, *ok=false, *error — текст ошибки.
+    // Разбирает CSV-файл с диска
     static QVector<ModbusCsvEntry> parse(const QString& path,
                                          bool* ok = nullptr,
                                          QString* error = nullptr);
 
-    // Преобразует строки CSV в ModbusRegisterMap (mdum/types/access/scales).
-    // Записи с невалидным Region/DataType/Address — пропускаются.
+    // Разбирает CSV из строки в памяти (удобно для WASM getOpenFileContent и тестов)
+    static QVector<ModbusCsvEntry> parseText(const QString& csvContent,
+                                             bool* ok = nullptr,
+                                             QString* error = nullptr);
+
+    // Преобразует строки CSV в ModbusRegisterMap (mdum/types/access/scales/comments/stringTypes)
     static ModbusRegisterMap toRegisterMap(int serverAddress,
                                            const QVector<ModbusCsvEntry>& entries,
                                            QStringList* warnings = nullptr);
 
-    // Удобная обёртка: parse + toRegisterMap.
+    // Удобная обёртка: parse + toRegisterMap
     static ModbusRegisterMap loadFile(int serverAddress,
                                       const QString& path,
                                       bool* ok = nullptr,
                                       QString* error = nullptr,
                                       QStringList* warnings = nullptr);
+
+    // Загрузка из текста в памяти (для WASM)
+    static ModbusRegisterMap loadFromText(int serverAddress,
+                                          const QString& csvContent,
+                                          bool* ok = nullptr,
+                                          QString* error = nullptr,
+                                          QStringList* warnings = nullptr);
+
+    // Экспорт ModbusRegisterMap в строку CSV (промышленный формат с заголовком Name;Region;...;Comment)
+    static QString exportToCsv(int serverAddress, const ModbusRegisterMap& map);
+
+    // Сохранение ModbusRegisterMap в CSV-файл на диск
+    static bool saveFile(int serverAddress,
+                         const QString& path,
+                         const ModbusRegisterMap& map,
+                         QString* error = nullptr);
 };
 
 #endif // MODBUSCSVIMPORTER_H

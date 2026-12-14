@@ -316,7 +316,7 @@ void ModbusBase::on_read_json(QString config) {
     QString json = mapFile.data()->readAll();
     mapFile.data()->close();
 
-    ModbusRegisterMap map = ModbusRegisterSerializer::deserialize(this->getServerAddress(), json);
+    auto map = ModbusRegisterSerializer::deserialize(this->getServerAddress(), json);
     this->_reg.clear();
     this->_reg_v.clear();
     this->_mdum.clear();

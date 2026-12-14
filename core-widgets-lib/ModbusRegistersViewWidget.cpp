@@ -244,7 +244,10 @@ void ModbusRegistersViewWidget::updateFromJson(int serverAddress, const QJsonObj
     }
 
     const QString compact = QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact));
-    auto [mdum, regDataTypes, _, regScales, __] = ModbusRegisterSerializer::deserialize(serverAddress, compact);
+    auto map = ModbusRegisterSerializer::deserialize(serverAddress, compact);
+    auto mdum = map.mdum;
+    auto regDataTypes = map.types;
+    auto regScales = map.scales;
 
     m_lastJson = json;
     populate(mdum, regDataTypes, regScales);

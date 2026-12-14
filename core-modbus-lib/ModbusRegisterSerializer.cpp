@@ -71,8 +71,20 @@ QJsonObject ModbusRegisterSerializer::toJsonObject(int serverAddress, const Modb
                     obj["Scale"] = sc.toString();         // строка "0;100;0;1"
             }
 
-            if (regToGroup.count(addr) && regToGroup[addr].count(name))
+            if (regToGroup.count(addr) && regToGroup[addr].count(name)) {
                 obj["TransactionGroup"] = regToGroup[addr][name];
+            }
+
+            if (map.comments.count(addr) && map.comments.at(addr).count(name)) {
+                const QString cmt = map.comments.at(addr).at(name);
+                if (!cmt.isEmpty())
+                    obj["Comment"] = cmt;
+            }
+            if (map.stringTypes.count(addr) && map.stringTypes.at(addr).count(name)) {
+                const QString st = map.stringTypes.at(addr).at(name);
+                if (!st.isEmpty())
+                    obj["TypeString"] = st;
+            }
 
             array.append(obj);
         }
@@ -133,6 +145,18 @@ ModbusRegisterMap ModbusRegisterSerializer::fromJsonObject(int serverAddress, co
             if (!groupName.isEmpty())
                 result.groups[serverAddress][groupName].append(name);
         }
+
+        if (o.contains("Comment")) {
+            const QString cmt = o["Comment"].toString();
+            if (!cmt.isEmpty())
+                result.comments[serverAddress][name] = cmt;
+        }
+        if (o.contains("TypeString")) {
+            const QString st = o["TypeString"].toString();
+            if (!st.isEmpty())
+                result.stringTypes[serverAddress][name] = st;
+        }
+
     }
 
     // Удаляем группы с 1 регистром — они не имеют смысла для атомарной записи

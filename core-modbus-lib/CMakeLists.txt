@@ -17,6 +17,7 @@ target_sources(core-modbus-lib PRIVATE
     ModbusClient.cpp
     ModbusClientService.cpp
     ModbusDataConverter.cpp
+    ModbusRegister.cpp
     ModbusRegisterSerializer.cpp
     ModbusServer.cpp
     ModbusSettings.cpp
@@ -28,6 +29,7 @@ target_sources(core-modbus-lib PRIVATE
     ModbusClient.h
     ModbusClientService.h
     ModbusDataConverter.h
+    ModbusRegister.h
     ModbusRegisterSerializer.h
     ModbusServer.h
     ModbusSettings.h

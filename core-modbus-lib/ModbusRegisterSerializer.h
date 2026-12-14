@@ -24,7 +24,10 @@ struct CORE_MODBUS_LIB_EXPORT ModbusRegisterMap {
     std::map<int, std::map<QString, ModbusRegisterAccess>>       access;
     std::map<int, std::map<QString, ModbusScale>>                scales;
     std::map<int, std::map<QString, QStringList>>                groups;
+    std::map<int, std::map<QString, QString>>                    comments;
+    std::map<int, std::map<QString, QString>>                    stringTypes;
 };
+
 
 class CORE_MODBUS_LIB_EXPORT ModbusRegisterSerializer {
 public:
