@@ -6,20 +6,25 @@ core_add_library(core-lib
 target_sources(core-lib PRIVATE
     Approximation.cpp
     CoreConfig.cpp
+    IUserRoleManager.cpp
     Logger.cpp
     TestRunner.cpp
     enum_macro.cpp
     JsonValidator.cpp
-    mixins.cpp
+    MockUserRoleManager.cpp
     Profiler.cpp
     Sleeper.cpp
     macroses.cpp
+    mixins.cpp
     templates.cpp
     templates_cout.cpp
 
     Approximation.h
-    CoreConfig.h
-    Logger.h
+    CoreConfig.h    
+    IUserRoleManager.h
+    IUsersProvider.h
+    Logger.h    
+    MockUserRoleManager.h
     Random.h
     TestRunner.h
     enum_macro.h

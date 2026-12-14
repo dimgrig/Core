@@ -4,9 +4,9 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
-#include "core-widgets-lib-global.h"
+#include "core-lib-global.h"
 
-class CORE_WIDGETS_LIB_EXPORT IUsersProvider : public QObject {
+class CORE_LIB_EXPORT IUsersProvider : public QObject {
     Q_OBJECT
 public:
     explicit IUsersProvider(QObject* parent = nullptr) : QObject(parent) {}

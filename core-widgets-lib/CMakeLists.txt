@@ -33,12 +33,10 @@ target_sources(core-widgets-lib PRIVATE
     DynamicListWidget.cpp
     FlowLayout.cpp
     FocusWatcher.cpp
-    IUserRoleManager.cpp
     IconManager.cpp
     MenuBar.cpp
     MenuCornerWidget.cpp
     MessageBox.cpp
-    MockUserRoleManager.cpp
     ModbusClientWidget.cpp
     ModbusRegistersViewWidget.cpp
     ModbusSettingsUI.cpp
@@ -81,13 +79,10 @@ target_sources(core-widgets-lib PRIVATE
     DynamicListWidget.h
     FlowLayout.h
     FocusWatcher.h
-    IUserRoleManager.h
-    IUsersProvider.h
     IconManager.h
     MenuBar.h
     MenuCornerWidget.h
     MessageBox.h
-    MockUserRoleManager.h
     ModbusClientWidget.h
     ModbusRegistersViewWidget.h
     ModbusSettingsUI.h

@@ -3,7 +3,9 @@
 
 #include <QStringList>
 
-class IUserRoleManager {
+#include <core-lib/core-lib-global.h>
+
+class CORE_LIB_EXPORT IUserRoleManager {
 public:
     virtual ~IUserRoleManager() = default;
 

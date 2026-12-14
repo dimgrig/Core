@@ -6,9 +6,9 @@
 
 #include "IUserRoleManager.h"
 
-#include "core-widgets-lib-global.h"
+#include "core-lib-global.h"
 
-class CORE_WIDGETS_LIB_EXPORT MockUserRoleManager : public IUserRoleManager {
+class CORE_LIB_EXPORT MockUserRoleManager : public IUserRoleManager {
 public:
     enum class Role {
         Undefined = 0,
