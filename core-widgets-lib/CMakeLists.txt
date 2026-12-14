@@ -19,7 +19,6 @@ endif()
 target_sources(core-widgets-lib PRIVATE
     ${CORE_WIDGETS_RESOURCES_QRC}
     AboutPanel.cpp
-    Approximation.cpp
     AspectRatioPixmapLabel.cpp
     AsyncWaiter.cpp
     Auth.cpp
@@ -48,6 +47,7 @@ target_sources(core-widgets-lib PRIVATE
     RoundedLabel.cpp
     StandSerialProvider.cpp
     TabBarHorizontalText.cpp
+    UniversalFormWidget.cpp
     User.cpp
     WidgetResizeMixin.cpp
     aqp.cpp
@@ -67,7 +67,6 @@ target_sources(core-widgets-lib PRIVATE
     functions_widgets.cpp
 
     AboutPanel.h
-    Approximation.h
     AsyncWaiter.h
     AspectRatioPixmapLabel.h
     Auth.h
@@ -98,6 +97,7 @@ target_sources(core-widgets-lib PRIVATE
     SpinBoxEditor.h
     StandSerialProvider.h
     TabBarHorizontalText.h
+    UniversalFormWidget.h
     User.h
     WidgetResizeMixin.h
     aqp.h

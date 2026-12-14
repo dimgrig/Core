@@ -11,11 +11,11 @@
 #include <QTimer>
 
 #include "JsonValidator.h"
-#include "core-mvc-lib-global.h"
+#include "core-widgets-lib-global.h"
 
 class JsonTableModel;
 
-class CORE_MVC_LIB_EXPORT JsonEditorWidget : public QWidget
+class CORE_WIDGETS_LIB_EXPORT JsonEditorWidget : public QWidget
 {
     Q_OBJECT
 public:

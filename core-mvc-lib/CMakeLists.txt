@@ -32,13 +32,12 @@ target_sources(core-mvc-lib PRIVATE
     JsonEditorWidget.cpp
     JsonItemDelegate.cpp
     JsonTableModel.cpp
-    JsonValidator.cpp
     LineEditDelegate.cpp
     ListEditDelegate.cpp
     LogLevelDelegate.cpp
     LookupDelegate.cpp
-    ModbusRegTableView.cpp
     ModbusRegistersWidget.cpp
+    ModbusRegTableView.cpp
     NumericFilterWidget.cpp
     NumericIdProxyModel.cpp
     ReadOnlyDelegate.cpp
@@ -47,7 +46,6 @@ target_sources(core-mvc-lib PRIVATE
     TableShortcutHandler.cpp
     TemplateEditRelationalTableModel.cpp
     TemplateEditTableModel.cpp
-    UniversalFormWidget.cpp
     ValueListDelegate.cpp
 
     BaseEditTableModel.h
@@ -71,13 +69,12 @@ target_sources(core-mvc-lib PRIVATE
     JsonEditorWidget.h
     JsonItemDelegate.h
     JsonTableModel.h
-    JsonValidator.h
     LineEditDelegate.h
     ListEditDelegate.h
     LogLevelDelegate.h
     LookupDelegate.h
-    ModbusRegTableView.h
     ModbusRegistersWidget.h
+    ModbusRegTableView.h
     NumericFilterWidget.h
     NumericIdProxyModel.h
     ReadOnlyDelegate.h
@@ -88,7 +85,6 @@ target_sources(core-mvc-lib PRIVATE
     TemplateEditRelationalTableModel.hpp
     TemplateEditTableModel.h
     TemplateEditTableModel.hpp
-    UniversalFormWidget.h
     ValueListDelegate.h
     core-mvc-lib-global.h
 )

@@ -5,9 +5,9 @@
 #include <QJsonDocument>
 #include <QJsonParseError>
 
-#include "core-mvc-lib-global.h"
+#include "core-lib-global.h"
 
-class CORE_MVC_LIB_EXPORT JsonValidator : public QObject
+class CORE_LIB_EXPORT JsonValidator : public QObject
 {
     Q_OBJECT
 public:

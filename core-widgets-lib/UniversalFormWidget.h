@@ -8,11 +8,11 @@
 #include <QVector>
 #include <QAbstractItemDelegate>
 
-#include "core-mvc-lib-global.h"
+#include "core-widgets-lib-global.h"
 
 class QTableView;
 
-class CORE_MVC_LIB_EXPORT UniversalFormWidget : public QWidget
+class CORE_WIDGETS_LIB_EXPORT UniversalFormWidget : public QWidget
 {
     Q_OBJECT
 public:
