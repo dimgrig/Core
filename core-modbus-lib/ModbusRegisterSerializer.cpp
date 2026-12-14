@@ -46,7 +46,16 @@ QJsonObject ModbusRegisterSerializer::toJsonObject(int serverAddress, const Modb
     auto regToGroup = buildRegisterToGroup(map.groups);
     QJsonArray array;
     for (const auto& [addr, _mdum] : map.mdum) {
-        for (const auto& [name, unit] : _mdum) {
+        std::vector<std::pair<QString, QModbusDataUnit>> sortedRegs(_mdum.begin(), _mdum.end());
+        std::sort(sortedRegs.begin(), sortedRegs.end(), [](const auto& a, const auto& b) {
+            if (a.second.startAddress() != b.second.startAddress())
+                return a.second.startAddress() < b.second.startAddress();
+            if (a.second.registerType() != b.second.registerType())
+                return a.second.registerType() < b.second.registerType();
+            return a.first < b.first;
+        });
+
+        for (const auto& [name, unit] : sortedRegs) {
             QJsonObject obj;
             obj["RegisterName"] = name;
             obj["RegisterType"] = ModbusRegisterType_to_text(static_cast<ModbusRegisterType>(unit.registerType()));

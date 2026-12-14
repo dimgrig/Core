@@ -2,6 +2,26 @@
 
 #include <QJsonObject>
 
+static QString toUiRegisterDataType(const QString& raw) {
+    const QString t = raw.trimmed().toLower();
+    if (t == QLatin1String("bool"))                                         return QStringLiteral("Bool");
+    if (t == QLatin1String("ushort") || t == QLatin1String("uint16") || t == QLatin1String("word"))
+        return QStringLiteral("UShort");
+    if (t == QLatin1String("short")  || t == QLatin1String("int16"))        return QStringLiteral("Short");
+    if (t == QLatin1String("uint")   || t == QLatin1String("uint32") || t == QLatin1String("dword"))
+        return QStringLiteral("UInt32");
+    if (t == QLatin1String("int")    || t == QLatin1String("int32")  || t == QLatin1String("dint"))
+        return QStringLiteral("Int32");
+    if (t == QLatin1String("ulong")  || t == QLatin1String("ulonglong") || t == QLatin1String("lword"))
+        return QStringLiteral("ULongLong");
+    if (t == QLatin1String("long")   || t == QLatin1String("longlong")  || t == QLatin1String("lint"))
+        return QStringLiteral("LongLong");
+    if (t == QLatin1String("float")  || t == QLatin1String("real"))         return QStringLiteral("Float");
+    if (t == QLatin1String("double") || t == QLatin1String("lreal"))        return QStringLiteral("Double");
+    if (t == QLatin1String("string"))                                       return QStringLiteral("String");
+    return raw;
+}
+
 JsonTableModel::JsonTableModel(const JsonTableModel::Header& header, QObject *parent)
     : QAbstractTableModel(parent)
     , _header(header)
@@ -27,8 +47,41 @@ bool JsonTableModel::setJson(const QJsonDocument &document) {
 }
 
 bool JsonTableModel::setJson(const QJsonArray& array) {
+    QList<QJsonObject> rows;
+    rows.reserve(array.size());
+    for (const QJsonValue& val : array) {
+        if (val.isObject()) {
+            QJsonObject obj = val.toObject();
+            if (obj.contains(QLatin1String("RegisterDataType"))) {
+                obj[QLatin1String("RegisterDataType")] =
+                    toUiRegisterDataType(obj.value(QLatin1String("RegisterDataType")).toString());
+            }
+            rows.append(obj);
+        }
+    }
+
+    std::sort(rows.begin(), rows.end(), [](const QJsonObject& a, const QJsonObject& b) {
+        const int addrA = a.value(QLatin1String("Address")).toInt();
+        const int addrB = b.value(QLatin1String("Address")).toInt();
+        if (addrA != addrB)
+            return addrA < addrB;
+
+        const QString typeA = a.value(QLatin1String("RegisterType")).toString();
+        const QString typeB = b.value(QLatin1String("RegisterType")).toString();
+        if (typeA != typeB)
+            return typeA < typeB;
+
+        return a.value(QLatin1String("RegisterName")).toString() <
+               b.value(QLatin1String("RegisterName")).toString();
+    });
+
+    QJsonArray sortedArray;
+    for (const QJsonObject& obj : rows) {
+        sortedArray.append(obj);
+    }
+
     beginResetModel();
-    _json = array;
+    _json = sortedArray;
     endResetModel();
 
     _is_modified = false;
@@ -36,6 +89,7 @@ bool JsonTableModel::setJson(const QJsonArray& array) {
 
     return true;
 }
+
 
 QString JsonTableModel::getJsonString() const {
     QJsonObject rootObject;

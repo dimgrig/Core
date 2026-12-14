@@ -87,7 +87,13 @@ void JsonItemDelegate::setEditorData(QWidget *editor, const QModelIndex &index) 
         col == ModbusRegister::MC_RegisterDataType ||
         col == ModbusRegister::MC_Access) {
         if (auto *comboBox = qobject_cast<QComboBox*>(editor)) {
-            comboBox->setCurrentText(index.model()->data(index, Qt::EditRole).toString());
+            const QString val = index.model()->data(index, Qt::EditRole).toString();
+            const int idx = comboBox->findText(val, Qt::MatchFixedString);
+            if (idx >= 0) {
+                comboBox->setCurrentIndex(idx);
+            } else {
+                comboBox->setCurrentText(val);
+            }
         }
         return;
     }

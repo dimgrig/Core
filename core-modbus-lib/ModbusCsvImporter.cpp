@@ -350,7 +350,17 @@ QString ModbusCsvImporter::exportToCsv(int serverAddress, const ModbusRegisterMa
     if (devIt == map.mdum.end()) {
         return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
     }
-    for (const auto& [name, unit] : devIt->second) {
+
+    std::vector<std::pair<QString, QModbusDataUnit>> sortedRegs(devIt->second.begin(), devIt->second.end());
+    std::sort(sortedRegs.begin(), sortedRegs.end(), [](const auto& a, const auto& b) {
+        if (a.second.startAddress() != b.second.startAddress())
+            return a.second.startAddress() < b.second.startAddress();
+        if (a.second.registerType() != b.second.registerType())
+            return a.second.registerType() < b.second.registerType();
+        return a.first < b.first;
+    });
+
+    for (const auto& [name, unit] : sortedRegs) {
         const QString region = regionToCsv(unit.registerType());
         QString rawType = QStringLiteral("WORD");
         if (map.types.count(serverAddress) && map.types.at(serverAddress).count(name)) {
