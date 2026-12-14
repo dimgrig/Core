@@ -29,10 +29,16 @@ target_sources(core-mvc-lib PRIVATE
     JournalController.cpp
     JournalTableModel.cpp
     JournalTableView.cpp
+    JsonEditorWidget.cpp
+    JsonItemDelegate.cpp
+    JsonTableModel.cpp
+    JsonValidator.cpp
     LineEditDelegate.cpp
     ListEditDelegate.cpp
     LogLevelDelegate.cpp
     LookupDelegate.cpp
+    ModbusRegTableView.cpp
+    ModbusRegistersWidget.cpp
     NumericFilterWidget.cpp
     NumericIdProxyModel.cpp
     ReadOnlyDelegate.cpp
@@ -62,10 +68,16 @@ target_sources(core-mvc-lib PRIVATE
     JournalController.h
     JournalTableModel.h
     JournalTableView.h
+    JsonEditorWidget.h
+    JsonItemDelegate.h
+    JsonTableModel.h
+    JsonValidator.h
     LineEditDelegate.h
     ListEditDelegate.h
     LogLevelDelegate.h
     LookupDelegate.h
+    ModbusRegTableView.h
+    ModbusRegistersWidget.h
     NumericFilterWidget.h
     NumericIdProxyModel.h
     ReadOnlyDelegate.h
