@@ -4,10 +4,12 @@ core_add_library(core-lib
 )
 
 target_sources(core-lib PRIVATE
+    Approximation.cpp
     CoreConfig.cpp
     Logger.cpp
     TestRunner.cpp
     enum_macro.cpp
+    JsonValidator.cpp
     mixins.cpp
     Profiler.cpp
     Sleeper.cpp
@@ -15,6 +17,7 @@ target_sources(core-lib PRIVATE
     templates.cpp
     templates_cout.cpp
 
+    Approximation.h
     CoreConfig.h
     Logger.h
     Random.h
@@ -25,9 +28,11 @@ target_sources(core-lib PRIVATE
     Sleeper.h
     bit.h
     interfaces.h
+    JsonValidator.h
     macroses.h
     templates.h
     templates_cout.h
     visitor.h
+    core-lib-global.h
 )
 
