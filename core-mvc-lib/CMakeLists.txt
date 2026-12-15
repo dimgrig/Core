@@ -7,7 +7,7 @@ endif()
 
 core_add_library(core-mvc-lib
     QT ${_mvc_qt}
-    DEPENDS core-lib core-journal-lib core-widgets-lib
+    DEPENDS core-lib core-journal-lib core-utils-lib core-widgets-lib core-plot-lib
 )
 
 target_sources(core-mvc-lib PRIVATE
@@ -17,6 +17,17 @@ target_sources(core-mvc-lib PRIVATE
     BaseTableModel.cpp
     BaseTableView.cpp
     BaseVirtualTableModel.cpp
+    CalibrationDelegate.cpp
+    CalibrationPoint.cpp    
+    CalibrationPointsItemDelegate.cpp
+    CalibrationPointsTableModel.cpp
+    CalibrationPointsTableView.cpp
+    CalibrationPointsWidget.cpp
+    CalibrationRange.cpp
+    CalibrationRangesItemDelegate.cpp
+    CalibrationRangesTableModel.cpp
+    CalibrationRangesDialog.cpp
+    CalibrationRangesTableView.cpp
     CleanupManager.cpp
     Completer.cpp
     DateDelegate.cpp
@@ -46,6 +57,7 @@ target_sources(core-mvc-lib PRIVATE
     TableShortcutHandler.cpp
     TemplateEditRelationalTableModel.cpp
     TemplateEditTableModel.cpp
+    TextFilterProxyModel.cpp
     ValueListDelegate.cpp
 
     BaseEditTableModel.h
@@ -54,6 +66,17 @@ target_sources(core-mvc-lib PRIVATE
     BaseTableModel.h
     BaseTableView.h
     BaseVirtualTableModel.h
+    CalibrationDelegate.h
+    CalibrationPoint.h
+    CalibrationPointsItemDelegate.h
+    CalibrationPointsTableModel.h
+    CalibrationPointsTableView.h
+    CalibrationPointsWidget.h
+    CalibrationRange.h
+    CalibrationRangesItemDelegate.h
+    CalibrationRangesTableModel.h
+    CalibrationRangesDialog.h
+    CalibrationRangesTableView.h
     CleanupManager.h
     Completer.h
     DateDelegate.h
@@ -85,6 +108,7 @@ target_sources(core-mvc-lib PRIVATE
     TemplateEditRelationalTableModel.hpp
     TemplateEditTableModel.h
     TemplateEditTableModel.hpp
+    TextFilterProxyModel.h
     ValueListDelegate.h
     core-mvc-lib-global.h
 )

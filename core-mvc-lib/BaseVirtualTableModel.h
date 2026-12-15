@@ -7,6 +7,9 @@
 #include <QStringList>
 #include <QVariant>
 
+#include <functional>
+#include <utility>
+
 #include "core-mvc-lib-global.h"
 
 class CORE_MVC_LIB_EXPORT BaseVirtualTableModel : public QAbstractTableModel {
@@ -53,8 +56,25 @@ public:
     // ── Точечное уведомление об изменении виртуального поля ──
     void emitVirtualDataChanged(int entityId, int virtualColumn);
 
+    // ── Опциональная привязка к хранилищу (SQL / REST) ──
+    using LoaderFunc = std::function<void()>;
+    using SaverFunc  = std::function<bool()>;
+
+    void setPersistenceHandlers(LoaderFunc loader, SaverFunc saver) {
+        m_loader = std::move(loader);
+        m_saver  = std::move(saver);
+    }
 public slots:
-    virtual bool save() { set_modified(false); emit saved(); return true; }
+    virtual void select() {
+        if (m_loader) m_loader();
+    }
+
+    virtual bool save() {
+        if (m_saver && !m_saver()) return false;
+        set_modified(false);
+        emit saved();
+        return true;
+    }
 
 signals:
     void modified(bool isModified);
@@ -66,6 +86,9 @@ protected:
     QHash<int, int> m_idToRow;
     bool m_isEditable = true;
     bool m_isModified = false;
+
+    LoaderFunc m_loader;
+    SaverFunc  m_saver;
 };
 
 #endif // BASEVIRTUALTABLEMODEL_H
