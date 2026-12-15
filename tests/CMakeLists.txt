@@ -7,6 +7,7 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test Sql)
 set(_core_test_sources
     main.cpp
     TestAuth.cpp
+    TestCalibrationEditor.cpp
     TestCalibrationModels.cpp
     TestCoreWidgets.cpp
     TestJournal.cpp
@@ -17,6 +18,7 @@ set(_core_test_sources
     TestTableViews.cpp
 
     TestAuth.h
+    TestCalibrationEditor.h
     TestCalibrationModels.h
     TestCoreWidgets.h
     TestJournal.h

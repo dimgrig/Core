@@ -19,11 +19,13 @@
 #include "ModbusCsvImporter.h"
 
 #include "TestAuth.h"
+#include "TestCalibrationEditor.h"
 #include "TestCalibrationModels.h"
 #include "TestCoreWidgets.h"
 #include "TestJournal.h"
 #include "TestJsonValidator.h"
 #include "TestModbusIntegration.h"
+#include "TestModbusRegistersEditor.h"
 #include "TestProxyModels.h"
 #include "TestSmtpClient.h"
 #include "TestTableViews.h"
@@ -101,6 +103,12 @@ int main(int argc, char *argv[])
 
     TestJsonValidator tjv;
     status |= QTest::qExec(&tjv, argc, argv);
+
+    TestModbusRegistersEditor tmre;
+    status |= QTest::qExec(&tmre, argc, argv);
+
+    TestCalibrationEditor tce;
+    status |= QTest::qExec(&tce, argc, argv);
 
     qCDebug(logDebug) << "=============================================";
     qCDebug(logDebug) << "=================Core tests done=============";
