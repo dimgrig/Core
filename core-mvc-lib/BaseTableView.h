@@ -17,6 +17,8 @@
 #include "core-mvc-lib-global.h"
 
 enum TableType {
+    TableType_Default,
+
     //saks
     TableType_MainTable,
     TableType_Journal,

@@ -11,6 +11,15 @@
 
 namespace {
 
+class TestableBaseTableView : public BaseTableView
+{
+public:
+    explicit TestableBaseTableView(QWidget* parent = nullptr) : BaseTableView(parent) {}
+    TableType get_table_type() override { return TableType_Default; }
+    void set_table_title() override { _table_title = QStringLiteral("Тестовая таблица"); }
+    void set_table_subtitle() override { _table_subtitle = QStringLiteral("Подзаголовок"); }
+};
+
 // Тестовый наследник BaseEditTableView для проверки хуков и шаблонных методов
 class DummyEditTableView : public BaseEditTableView {
 public:
@@ -78,6 +87,43 @@ void populateSampleModel(QStandardItemModel& model)
 }
 
 } // namespace
+
+void TestTableViews::testBaseTableViewExportAndColumns()
+{
+    QStandardItemModel model(2, 3);
+    model.setHorizontalHeaderLabels({QStringLiteral("ID"), QStringLiteral("Имя"), QStringLiteral("Значение")});
+    model.setData(model.index(0, 0), 1);
+    model.setData(model.index(0, 1), QStringLiteral("Датчик 1"));
+    model.setData(model.index(0, 2), 12.5);
+
+    model.setData(model.index(1, 0), 2);
+    model.setData(model.index(1, 1), QStringLiteral("Датчик 2"));
+    model.setData(model.index(1, 2), 25.0);
+
+    TestableBaseTableView view;
+    view.setObjectName(QStringLiteral("TestBaseTableView_Unit"));
+    view.set_table_title();
+    view.set_table_subtitle();
+    view.setModel(&model);
+
+    QString csvOut;
+    QTextStream csvStream(&csvOut);
+    view.get_csv_stream(csvStream);
+    QVERIFY(csvOut.contains(QStringLiteral("Датчик 1")));
+    QVERIFY(csvOut.contains(QStringLiteral("Датчик 2")));
+    QVERIFY(csvOut.contains(QStringLiteral("12.5")));
+
+    QString htmlOut;
+    QTextStream htmlStream(&htmlOut);
+    view.get_html_stream(htmlStream);
+    QVERIFY(htmlOut.contains(QStringLiteral("<table")));
+    QVERIFY(htmlOut.contains(QStringLiteral("Датчик 1")));
+    QVERIFY(htmlOut.contains(QStringLiteral("25")));
+
+    view.setColumnHidden(0, true);
+    QVERIFY(view.isColumnHidden(0));
+    QVERIFY(!view.isColumnHidden(1));
+}
 
 void TestTableViews::testSelectedRowValue()
 {
