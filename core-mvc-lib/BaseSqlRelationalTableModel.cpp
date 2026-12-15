@@ -10,9 +10,10 @@
 
 #include <QRegularExpression>
 
-#include "aqp.h"
-#include "Logger.h"
-#include "Profiler.h"
+#include <core-lib/CoreConfig.h>
+#include <core-lib/Logger.h>
+#include <core-lib/Profiler.h>
+#include <core-widgets-lib/aqp.h>
 
 #include "Categories.h"
 #include "JournalAccess.h"

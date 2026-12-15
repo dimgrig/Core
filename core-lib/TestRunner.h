@@ -8,6 +8,8 @@
 
 #include "templates_cout.h"
 
+#include "core-lib-global.h"
+
 #define ASSERT_EQUAL(x, y) {            \
   std::ostringstream os;                     \
   os << #x << " != " << #y << ", "      \
@@ -52,7 +54,7 @@ inline void Assert(bool b, const std::string& hint) {
     AssertEqual(b, true, hint);
 }
 
-class TestRunner {
+class CORE_LIB_EXPORT TestRunner {
 public:
     template <class TestFunc>  //function<void()>
     void RunTest(TestFunc func, std::string test_name = "") {

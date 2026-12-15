@@ -14,8 +14,10 @@
 
 #include <QtDebug>
 
-QDebug operator <<(QDebug debug, const std::string &s);
-std::ostream& operator <<(std::ostream& os, QString const &s);
+#include "core-lib-global.h"
+
+CORE_LIB_EXPORT QDebug operator <<(QDebug debug, const std::string &s);
+CORE_LIB_EXPORT std::ostream& operator <<(std::ostream& os, QString const &s);
 //std::ostream& operator <<(std::ostream& os, QByteArray const &c);
 
 

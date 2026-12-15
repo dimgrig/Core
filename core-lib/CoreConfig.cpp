@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <QDir>
+#include <QFileInfo>
 
 #include <core-lib/Logger.h>
 
@@ -75,131 +76,134 @@ static bool copyDirectoryRecursively(const QString &srcDir, const QString &dstDi
     return success;
 }
 
-void CoreConfig::setUserDataDir(const QString &path)
-{
-    s_userDataDir = path;
-    if (!s_userDataDir.isEmpty())
-        QDir().mkpath(s_userDataDir);
+namespace CoreConfig {
+    void setUserDataDir(const QString &path)
+    {
+        s_userDataDir = path;
+        if (!s_userDataDir.isEmpty())
+            QDir().mkpath(s_userDataDir);
 
-    CoreConfig::initializeDefaultFiles(""); //QCoreApplication::applicationDirPath()
-}
-
-void CoreConfig::setDatabaseName(const QString &name) {
-    s_databaseName = name + ".db";
-}
-
-QString CoreConfig::userDataDir()
-{
-    if (!s_userDataDir.isEmpty())
-        return s_userDataDir;
-
-// Автоматическое определение, если путь не был установлен явно
-#ifdef Q_OS_WIN
-    // Если QApplication уже есть, используем его метод
-    if (QCoreApplication::instance()) {
-        s_userDataDir = QCoreApplication::applicationDirPath();
-    } else {
-        // Иначе получаем путь через WinAPI (работает до создания QApplication)
-        wchar_t path[MAX_PATH];
-        DWORD len = GetModuleFileNameW(NULL, path, MAX_PATH);
-        if (len > 0) {
-            QString exePath = QString::fromWCharArray(path, len);
-            s_userDataDir = QFileInfo(exePath).absolutePath();
-        } else {
-            s_userDataDir = QString(); // на крайний случай
-        }
+        CoreConfig::initializeDefaultFiles(""); //QCoreApplication::applicationDirPath()
     }
-    return s_userDataDir;
-#else
-    // Используем AppConfigLocation, зависящее от applicationName
-    QString path = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    QDir().mkpath(path);
-    return path;
-#endif
-}
 
-QString CoreConfig::configFile() {
-    return CoreConfig::userDataDir() + "/config.ini";
-}
+    void setDatabaseName(const QString &name) {
+        s_databaseName = name + ".db";
+    }
 
-QString CoreConfig::calibrationFile() {
-    return CoreConfig::userDataDir() + "/calibration.ini";
-}
+    QString userDataDir()
+    {
+        if (!s_userDataDir.isEmpty())
+            return s_userDataDir;
 
-QString CoreConfig::webappFile() {
-    return CoreConfig::userDataDir() + "/webapp.ini";
-}
-
-QString CoreConfig::userFile() {
-    return CoreConfig::userDataDir() + "/user.dat";
-}
-
-QString CoreConfig::databaseFile() {
-    return CoreConfig::userDataDir() + "/" + s_databaseName;
-}
-
-// Реализация:
-void CoreConfig::initializeDefaultFiles(const QString &sourceDir)
-{
-#ifdef Q_OS_WASM
-    Q_UNUSED(sourceDir);
-    return;
-#endif
-
-    auto copyIfMissing = [&](const QString &fileName) {
-        QString dest = userDataDir() ;
-        if (dest == "") {
-            dest = fileName;
+    // Автоматическое определение, если путь не был установлен явно
+    #ifdef Q_OS_WIN
+        // Если QApplication уже есть, используем его метод
+        if (QCoreApplication::instance()) {
+            s_userDataDir = QCoreApplication::applicationDirPath();
         } else {
-            dest += "/" + fileName;
-        }
-        if (!QFile::exists(dest)) {
-            QString src = sourceDir;
-            if (src == "") {
-                src = fileName;
+            // Иначе получаем путь через WinAPI (работает до создания QApplication)
+            wchar_t path[MAX_PATH];
+            DWORD len = GetModuleFileNameW(NULL, path, MAX_PATH);
+            if (len > 0) {
+                QString exePath = QString::fromWCharArray(path, len);
+                s_userDataDir = QFileInfo(exePath).absolutePath();
             } else {
-                src += "/" + fileName;
-            }
-            if (QFile::exists(src)) {
-                QFile::copy(src, dest);
-                //qCDebug(logDebug) << "Copied" << fileName << "to" << dest;
+                s_userDataDir = QString(); // на крайний случай
             }
         }
-    };
-
-    copyIfMissing("config.ini");
-    copyIfMissing("calibration.ini");
-    copyIfMissing("webapp.ini");
-    copyIfMissing(s_databaseName);
-
-    // Копируем папку docroot (рекурсивно), если она существует в источнике
-    QString docrootSrc = sourceDir.isEmpty() ? "docroot" : sourceDir + "/docroot";
-    QString docrootDst = userDataDir() + "/docroot";
-
-    if (QFile::exists(docrootSrc) && !QFile::exists(docrootDst)) {
-        if (!copyDirectoryRecursively(docrootSrc, docrootDst)) {
-            //qCDebug(logWarning()) << "Failed to copy docroot from" << docrootSrc << "to" << docrootDst;
-        } else {
-            //qCDebug(logDebug) << "docroot copied successfully to" << docrootDst;
-        }
-    } else if (!QFile::exists(docrootSrc)) {
-        //qCDebug(logDebug) << "docroot source not found, skipping copy";
-    } else {
-        //qCDebug(logDebug) << "docroot already exists at" << docrootDst << ", skipping copy";
+        return s_userDataDir;
+    #else
+        // Используем AppConfigLocation, зависящее от applicationName
+        QString path = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+        QDir().mkpath(path);
+        return path;
+    #endif
     }
-}
 
-std::unique_ptr<QSettings> CoreConfig::createConfigSettings()
-{
-#ifdef Q_OS_WASM
-    const QString org = QCoreApplication::organizationName().isEmpty()
-                            ? QStringLiteral(__ORGANIZATION_NAME)
-                            : QCoreApplication::organizationName();
-    const QString app = (QCoreApplication::applicationName().isEmpty()
-                             ? QStringLiteral("app")
-                             : QCoreApplication::applicationName()) + QStringLiteral("_config");
-    return std::make_unique<QSettings>(QSettings::WebLocalStorageFormat, QSettings::UserScope, org, app);
-#else
-    return std::make_unique<QSettings>(CoreConfig::configFile(), QSettings::IniFormat);
-#endif
+    QString configFile() {
+        return CoreConfig::userDataDir() + "/config.ini";
+    }
+
+    QString calibrationFile() {
+        return CoreConfig::userDataDir() + "/calibration.ini";
+    }
+
+    QString webappFile() {
+        return CoreConfig::userDataDir() + "/webapp.ini";
+    }
+
+    QString userFile() {
+        return CoreConfig::userDataDir() + "/user.dat";
+    }
+
+    QString databaseFile() {
+        return CoreConfig::userDataDir() + "/" + s_databaseName;
+    }
+
+    // Реализация:
+    void initializeDefaultFiles(const QString &sourceDir)
+    {
+    #ifdef Q_OS_WASM
+        Q_UNUSED(sourceDir);
+        return;
+    #endif
+
+        auto copyIfMissing = [&](const QString &fileName) {
+            QString dest = userDataDir() ;
+            if (dest == "") {
+                dest = fileName;
+            } else {
+                dest += "/" + fileName;
+            }
+            if (!QFile::exists(dest)) {
+                QString src = sourceDir;
+                if (src == "") {
+                    src = fileName;
+                } else {
+                    src += "/" + fileName;
+                }
+                if (QFile::exists(src)) {
+                    QFile::copy(src, dest);
+                    //qCDebug(logDebug) << "Copied" << fileName << "to" << dest;
+                }
+            }
+        };
+
+        copyIfMissing("config.ini");
+        copyIfMissing("calibration.ini");
+        copyIfMissing("webapp.ini");
+        copyIfMissing(s_databaseName);
+
+        // Копируем папку docroot (рекурсивно), если она существует в источнике
+        QString docrootSrc = sourceDir.isEmpty() ? "docroot" : sourceDir + "/docroot";
+        QString docrootDst = userDataDir() + "/docroot";
+
+        if (QFile::exists(docrootSrc) && !QFile::exists(docrootDst)) {
+            if (!copyDirectoryRecursively(docrootSrc, docrootDst)) {
+                //qCDebug(logWarning()) << "Failed to copy docroot from" << docrootSrc << "to" << docrootDst;
+            } else {
+                //qCDebug(logDebug) << "docroot copied successfully to" << docrootDst;
+            }
+        } else if (!QFile::exists(docrootSrc)) {
+            //qCDebug(logDebug) << "docroot source not found, skipping copy";
+        } else {
+            //qCDebug(logDebug) << "docroot already exists at" << docrootDst << ", skipping copy";
+        }
+    }
+
+    std::unique_ptr<QSettings> createConfigSettings()
+    {
+    #ifdef Q_OS_WASM
+        const QString org = QCoreApplication::organizationName().isEmpty()
+                                ? QStringLiteral(__ORGANIZATION_NAME)
+                                : QCoreApplication::organizationName();
+        const QString app = (QCoreApplication::applicationName().isEmpty()
+                                 ? QStringLiteral("app")
+                                 : QCoreApplication::applicationName()) + QStringLiteral("_config");
+        return std::make_unique<QSettings>(QSettings::WebLocalStorageFormat, QSettings::UserScope, org, app);
+    #else
+        return std::make_unique<QSettings>(CoreConfig::configFile(), QSettings::IniFormat);
+    #endif
+    }
+
 }

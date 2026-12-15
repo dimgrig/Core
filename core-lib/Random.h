@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core-lib-global.h"
+
 namespace details
 {
     /// True if type T is applicable by a std::uniform_int_distribution
@@ -31,7 +33,7 @@ namespace details
     };
 }
 
-class Random
+class CORE_LIB_EXPORT Random
 {
     template <class T> using IntDist = std::uniform_int_distribution<T>;
     template <class T> using RealDist = std::uniform_real_distribution<T>;

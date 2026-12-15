@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QPointer>
 
+#include <core-lib/CoreConfig.h>
 #include <core-widgets-lib/aqp.h>
 #include <core-mvc-lib/JournalTableModel.h>
 

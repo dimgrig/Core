@@ -4,6 +4,8 @@
 #include <QtDebug>
 #include <QObject>
 
+#include "core-lib-global.h"
+
 //#include <QDateTime>
 //#include <QDateTimeEdit>
 
@@ -24,7 +26,7 @@ struct not_equal {
     }
 };
 
-class NoCopyNoMoveBase {
+class CORE_LIB_EXPORT NoCopyNoMoveBase {
 public:
     NoCopyNoMoveBase() {};
     virtual ~NoCopyNoMoveBase() {};
@@ -34,7 +36,7 @@ public:
     NoCopyNoMoveBase& operator=(NoCopyNoMoveBase&& other) = delete; // оператор перемещения
 };
 
-class CopyNoMoveBase {
+class CORE_LIB_EXPORT CopyNoMoveBase {
 public:
     CopyNoMoveBase() {};
     virtual ~CopyNoMoveBase() {};
@@ -54,7 +56,7 @@ public:
     NoCopyMoveBase& operator=(NoCopyMoveBase&& other) = default; // оператор перемещения
 };
 
-class CopyMoveBase {
+class CORE_LIB_EXPORT CopyMoveBase {
 public:
     CopyMoveBase() {};
     virtual ~CopyMoveBase() {};

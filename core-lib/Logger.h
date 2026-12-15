@@ -1,8 +1,6 @@
 #ifndef ASTRA_LOGGER_H
 #define ASTRA_LOGGER_H
 
-#include <iostream>
-
 #include <QCoreApplication>
 #include <QFile>
 #include <QDateTime>
@@ -12,7 +10,7 @@
 #include <QLoggingCategory>
 #include <QTextStream>
 
-#include "CoreConfig.h"
+#include "core-lib-global.h"
 
 #if defined(__EMSCRIPTEN__)
 Q_DECLARE_LOGGING_CATEGORY(logDebug)
@@ -21,11 +19,11 @@ Q_DECLARE_LOGGING_CATEGORY(logWarning)
 Q_DECLARE_LOGGING_CATEGORY(logCritical)
 Q_DECLARE_LOGGING_CATEGORY(logFatal)
 #else
-extern QLoggingCategory &logDebug;
-extern QLoggingCategory &logInfo;
-extern QLoggingCategory &logWarning;
-extern QLoggingCategory &logCritical;
-extern QLoggingCategory &logFatal;
+CORE_LIB_EXPORT extern QLoggingCategory &logDebug;
+CORE_LIB_EXPORT extern QLoggingCategory &logInfo;
+CORE_LIB_EXPORT extern QLoggingCategory &logWarning;
+CORE_LIB_EXPORT extern QLoggingCategory &logCritical;
+CORE_LIB_EXPORT extern QLoggingCategory &logFatal;
 #endif
 
 // Тип для идентификатора категории (используется в журнале)
@@ -40,18 +38,18 @@ enum class LOG_LEV {
     NONE_LOG
 };
 
-[[maybe_unused]] static QString logLevelToString(LOG_LEV level) {
+inline QString logLevelToString(LOG_LEV level) {
     switch (level) {
     case LOG_LEV::DEBUG:    return QStringLiteral("Debug");
     case LOG_LEV::INFO:     return QStringLiteral("Info");
     case LOG_LEV::WARNING:  return QStringLiteral("Warning");
     case LOG_LEV::CRITICAL: return QStringLiteral("Critical");
     case LOG_LEV::FATAL:    return QStringLiteral("Fatal");
-    default:                 return QStringLiteral("Unknown");
+    default:                return QStringLiteral("Unknown");
     }
 }
 
-[[maybe_unused]] static LOG_LEV logLevelFromString(const QString &level) {
+inline LOG_LEV logLevelFromString(const QString &level) {
     auto _level = level.toLower();
     if (_level.contains("debug")) {
         return LOG_LEV::DEBUG;
@@ -67,7 +65,7 @@ enum class LOG_LEV {
     return LOG_LEV::NONE_LOG;
 }
 
-class Logger {
+class CORE_LIB_EXPORT Logger {
 public:
     static void log_init();
     static void log_delete();

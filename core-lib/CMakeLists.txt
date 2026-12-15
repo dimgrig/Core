@@ -1,6 +1,6 @@
 core_add_library(core-lib
     QT Core
-    DEFINES CORELIB_LIBRARY
+    DEFINES CORE_LIB_LIBRARY
 )
 
 target_sources(core-lib PRIVATE

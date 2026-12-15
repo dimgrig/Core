@@ -3,6 +3,8 @@
 #include <QMutex>
 #include <QMutexLocker>
 
+#include "CoreConfig.h"
+
 #ifdef Q_OS_MACOS
 #  include <mach-o/dyld.h>
 std::string getExecutablePath() {

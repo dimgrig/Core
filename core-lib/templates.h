@@ -15,8 +15,9 @@ void ZipTest();
 void TypeTraitsTest();
 void ClosestTest();
 
+#include "core-lib-global.h"
 
-class TestValue {
+class CORE_LIB_EXPORT TestValue {
 public:
     TestValue() : value_(0) {};
     TestValue(int value) : value_(value) {};

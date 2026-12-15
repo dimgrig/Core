@@ -9,6 +9,8 @@
 #include <iostream>
 #include <string>
 
+#include "core-lib-global.h"
+
 //using namespace std;
 //using namespace std::chrono;
 
@@ -18,7 +20,7 @@
 #define PROFILER(message) \
   Profiler UNIQ_ID(__LINE__){message};
 
-class Profiler {
+class CORE_LIB_EXPORT Profiler {
 public:
     explicit Profiler(const std::string& msg = "")
             : message(msg + ": ")

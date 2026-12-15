@@ -2,7 +2,9 @@
 
 #include <cmath>
 #include <utility>
+
 #include "Logger.h"
+#include "TestRunner.h"
 
 Approximation::Approximation(int polynom_N,
                              const std::vector<double>& x_v,

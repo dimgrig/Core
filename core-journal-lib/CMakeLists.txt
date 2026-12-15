@@ -9,8 +9,6 @@ core_add_library(core-journal-lib
 )
 
 if(NOT EMSCRIPTEN)
-    find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Sql)
-    target_link_libraries(core-journal-lib PUBLIC Qt${QT_VERSION_MAJOR}::Sql)
     target_sources(core-journal-lib PRIVATE
         Journal.cpp
         LocalJournalDataSource.cpp
@@ -32,4 +30,3 @@ target_sources(core-journal-lib PRIVATE
     JournalTypes.h
     core-journal-lib-global.h
 )
-

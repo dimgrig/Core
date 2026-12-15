@@ -8,6 +8,8 @@
 
 #include "enum_macro.h"
 
+#include "core-lib-global.h"
+
 #if (QT_VERSION > 0x050F00)
 #define QT_HEX Qt::hex
 #define SKIP_EMPTY_PARTS Qt::SkipEmptyParts
@@ -153,33 +155,33 @@ ENUM_MACRO4(BytesFormat, BigEndian, BigEndianByteSwap, LittleEndianByteSwap, Lit
             ABCD, BADC, CDAB, DCBA,
             0, 1, 2, 3);
 
-extern const QStringList ConnectionType_sl;
-extern const QStringList SerialBaudRate_sl;
-extern const QStringList SerialDataBits_sl;
-extern const QStringList SerialStopBits_sl;
-extern const QStringList SerialParity_sl;
-extern const QStringList BytesFormat_sl;
+CORE_LIB_EXPORT extern const QStringList ConnectionType_sl;
+CORE_LIB_EXPORT extern const QStringList SerialBaudRate_sl;
+CORE_LIB_EXPORT extern const QStringList SerialDataBits_sl;
+CORE_LIB_EXPORT extern const QStringList SerialStopBits_sl;
+CORE_LIB_EXPORT extern const QStringList SerialParity_sl;
+CORE_LIB_EXPORT extern const QStringList BytesFormat_sl;
 
 namespace CoreConfig {
     // Установить каталог для изменяемых данных (config, БД и т.п.)
     // Если не вызывать, используется автоматическое определение.
-    void setUserDataDir(const QString &path);
+    CORE_LIB_EXPORT void setUserDataDir(const QString &path);
 
-    void setDatabaseName(const QString &name);
+    CORE_LIB_EXPORT void setDatabaseName(const QString &name);
 
     // Получить каталог для изменяемых данных
-    QString userDataDir();
+    CORE_LIB_EXPORT QString userDataDir();
 
     // Получить файлы
-    QString configFile();
-    QString calibrationFile();
-    QString webappFile();
-    QString userFile();
-    QString databaseFile();
+    CORE_LIB_EXPORT QString configFile();
+    CORE_LIB_EXPORT QString calibrationFile();
+    CORE_LIB_EXPORT QString webappFile();
+    CORE_LIB_EXPORT QString userFile();
+    CORE_LIB_EXPORT QString databaseFile();
 
-    void initializeDefaultFiles(const QString &sourceDir);
+    CORE_LIB_EXPORT void initializeDefaultFiles(const QString &sourceDir);
 
-    std::unique_ptr<QSettings> createConfigSettings();
+    CORE_LIB_EXPORT std::unique_ptr<QSettings> createConfigSettings();
 }
 
 #endif // CORECONFIG_H

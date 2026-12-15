@@ -5,7 +5,9 @@
 #include <QEventLoop>
 #include <QTimer>
 
-class Sleeper : public QThread
+#include "core-lib-global.h"
+
+class CORE_LIB_EXPORT Sleeper : public QThread
 {
 public:
     static void usleep(unsigned long usecs){
