@@ -11,7 +11,7 @@
 #include <core-lib/Logger.h>
 #include <core-widgets-lib/aqp.h>
 
-#include "JsonTableModel.h"
+#include "ModbusRegistersTableModel.h"
 
 JsonEditorWidget::JsonEditorWidget(QWidget *parent)
     : QWidget(parent)
@@ -300,7 +300,7 @@ QString JsonEditorWidget::validationError() const
     return error.errorString();
 }
 
-void JsonEditorWidget::setTableModel(JsonTableModel *model)
+void JsonEditorWidget::setTableModel(ModbusRegistersTableModel *model)
 {
     if (m_tableModel == model)
         return;
@@ -315,10 +315,10 @@ void JsonEditorWidget::setTableModel(JsonTableModel *model)
                 updateFromModel();
             }
         };
-        connect(m_tableModel, &JsonTableModel::dataChanged, this, sync);
-        connect(m_tableModel, &JsonTableModel::rowsInserted, this, sync);
-        connect(m_tableModel, &JsonTableModel::rowsRemoved, this, sync);
-        connect(m_tableModel, &JsonTableModel::modelReset, this, sync);
+        connect(m_tableModel, &ModbusRegistersTableModel::dataChanged, this, sync);
+        connect(m_tableModel, &ModbusRegistersTableModel::rowsInserted, this, sync);
+        connect(m_tableModel, &ModbusRegistersTableModel::rowsRemoved, this, sync);
+        connect(m_tableModel, &ModbusRegistersTableModel::modelReset, this, sync);
     }
 }
 

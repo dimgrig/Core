@@ -13,7 +13,7 @@
 #include "JsonValidator.h"
 #include "core-widgets-lib-global.h"
 
-class JsonTableModel;
+class ModbusRegistersTableModel;
 
 class CORE_WIDGETS_LIB_EXPORT JsonEditorWidget : public QWidget
 {
@@ -30,7 +30,7 @@ public:
     bool isValid() const;
     QString validationError() const;
 
-    void setTableModel(JsonTableModel *model);
+    void setTableModel(ModbusRegistersTableModel *model);
 
 signals:
     void jsonChanged(const QJsonObject &json);
@@ -65,7 +65,7 @@ private:
     QPushButton *m_btnValidate = nullptr;
     QLabel *m_statusLabel = nullptr;
 
-    JsonTableModel *m_tableModel = nullptr;
+    ModbusRegistersTableModel *m_tableModel = nullptr;
     JsonValidator *m_validator = nullptr;
     QTimer *m_validationTimer = nullptr;
 

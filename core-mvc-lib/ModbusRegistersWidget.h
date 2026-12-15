@@ -6,9 +6,9 @@
 #include <QGridLayout>
 #include <QPushButton>
 
-#include "JsonTableModel.h"
-#include "JsonItemDelegate.h"
-#include "ModbusRegTableView.h"
+#include "ModbusRegistersTableModel.h"
+#include "ModbusRegistersItemDelegate.h"
+#include "ModbusRegistersTableView.h"
 #include "JsonEditorWidget.h"
 #include "EditBar.h"
 #include "core-mvc-lib-global.h"
@@ -22,7 +22,7 @@ public:
     void setupUI();
     void connect_signal_slot();
 
-    JsonTableModel* tableModel() const { return _modbus_table_model; }
+    ModbusRegistersTableModel* tableModel() const { return _modbus_registers_table_model; }
     JsonEditorWidget* jsonEditor() const { return _json_editor; }
 
 public slots:
@@ -32,11 +32,11 @@ public slots:
 private:
     void applyImportedContent(const QString& fileName, const QByteArray& content);
 
-    JsonTableModel *_modbus_table_model = nullptr;
-    JsonItemDelegate *_json_delegate = nullptr;
-    ModbusRegTableView *_modbus_table_view = nullptr;
+    ModbusRegistersTableModel *_modbus_registers_table_model = nullptr;
+    ModbusRegistersItemDelegate *_modbus_registers_delegate = nullptr;
+    ModbusRegistersTableView *_modbus_registers_table_view = nullptr;
     JsonEditorWidget *_json_editor = nullptr;
-    EditBar *_modbus_edit_bar = nullptr;
+    EditBar *_modbus_registers_edit_bar = nullptr;
 };
 
 #endif // CORE_MODBUS_REGISTERS_WIDGET_H

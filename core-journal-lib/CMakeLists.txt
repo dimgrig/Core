@@ -1,10 +1,10 @@
-set(_journal_qt QtCore)
+set(_journal_qt Core)
 if(NOT EMSCRIPTEN)
-    list(APPEND _journal_qt QtSql)
+    list(APPEND _journal_qt Sql)
 endif()
 
 core_add_library(core-journal-lib
-    QT Core
+    QT ${_journal_qt}
     DEPENDS core-lib
 )
 

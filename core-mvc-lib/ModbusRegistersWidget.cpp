@@ -19,9 +19,9 @@
 ModbusRegistersWidget::ModbusRegistersWidget(QWidget *parent)
     : QWidget(parent)
 {
-    _json_delegate      = new JsonItemDelegate(this);
-    _modbus_table_view  = new ModbusRegTableView(this);
-    _modbus_edit_bar    = new EditBar(this);
+    _modbus_registers_delegate      = new ModbusRegistersItemDelegate(this);
+    _modbus_registers_table_view  = new ModbusRegistersTableView(this);
+    _modbus_registers_edit_bar    = new EditBar(this);
 
     setupUI();
     connect_signal_slot();
@@ -33,33 +33,33 @@ void ModbusRegistersWidget::setupUI()
 {
     QVBoxLayout *layout = new QVBoxLayout(this);
 
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Add, true);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::AddBefore, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::AddAfter, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Copy, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Cut, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Paste, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::PasteBefore, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::PasteAfter, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Delete, true);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Save, true);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Print, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Import, true);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Export, true);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Report, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Cancel, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Ok, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::RunAll, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Custom1, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Custom2, false);
-    _modbus_edit_bar->setButtonVisible(EditBar::Button::Custom3, false);
-    _modbus_edit_bar->disable_separators();
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Add, true);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::AddBefore, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::AddAfter, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Copy, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Cut, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Paste, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::PasteBefore, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::PasteAfter, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Delete, true);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Save, true);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Print, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Import, true);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Export, true);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Report, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Cancel, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Ok, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::RunAll, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Custom1, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Custom2, false);
+    _modbus_registers_edit_bar->setButtonVisible(EditBar::Button::Custom3, false);
+    _modbus_registers_edit_bar->disable_separators();
 
-    _modbus_table_model = new JsonTableModel(ModbusRegister::tableHeaderSpec(), this);
-    _modbus_table_model->set_editable(true);
+    _modbus_registers_table_model = new ModbusRegistersTableModel(ModbusRegister::tableHeaderSpec(), this);
+    _modbus_registers_table_model->set_editable(true);
 
     _json_editor = new JsonEditorWidget(this);
-    _json_editor->setTableModel(_modbus_table_model);
+    _json_editor->setTableModel(_modbus_registers_table_model);
     _json_editor->setEnabled(true);
     _json_editor->setJson("{\n    \"mdum\": []\n}");
 
@@ -71,11 +71,11 @@ void ModbusRegistersWidget::setupUI()
     modbus_table_view_l->setContentsMargins(0, 0, 0, 0);
 
     QHBoxLayout *topBarLayout = new QHBoxLayout();
-    topBarLayout->addWidget(_modbus_edit_bar);
+    topBarLayout->addWidget(_modbus_registers_edit_bar);
     topBarLayout->addStretch();
 
     modbus_table_view_l->addLayout(topBarLayout);
-    modbus_table_view_l->addWidget(_modbus_table_view);
+    modbus_table_view_l->addWidget(_modbus_registers_table_view);
 
     _modbus_splitter->addWidget(modbus_table_view_w);
     _modbus_splitter->addWidget(_json_editor);
@@ -83,61 +83,61 @@ void ModbusRegistersWidget::setupUI()
     layout->addWidget(_modbus_splitter);
     setLayout(layout);
 
-    this->setProperty("_modbus_table_model", QVariant::fromValue<JsonTableModel*>(_modbus_table_model));
-    this->setProperty("_modbus_table_view", QVariant::fromValue<ModbusRegTableView*>(_modbus_table_view));
+    this->setProperty("_modbus_table_model", QVariant::fromValue<ModbusRegistersTableModel*>(_modbus_registers_table_model));
+    this->setProperty("_modbus_table_view", QVariant::fromValue<ModbusRegistersTableView*>(_modbus_registers_table_view));
     this->setProperty("_json_editor", QVariant::fromValue<JsonEditorWidget*>(_json_editor));
 
-    _modbus_table_view->setObjectName("modbus_table_view");
-    _modbus_table_view->setEditTriggers(QAbstractItemView::AllEditTriggers);
-    _modbus_table_view->setModel(_modbus_table_model);
-    _modbus_table_view->setItemDelegate(_json_delegate);
-    _modbus_table_view->verticalHeader()->setDefaultAlignment(Qt::AlignVCenter | Qt::AlignRight);
-    _modbus_table_view->resizeColumnsToContents();
-    _modbus_table_view->horizontalHeader()->setFixedHeight(50);
-    _modbus_table_view->setSelectionBehavior(QAbstractItemView::SelectRows);
-    _modbus_table_view->setSelectionMode(QAbstractItemView::SingleSelection);
-    _modbus_table_view->horizontalHeader()->setStretchLastSection(true);
+    _modbus_registers_table_view->setObjectName("modbus_table_view");
+    _modbus_registers_table_view->setEditTriggers(QAbstractItemView::AllEditTriggers);
+    _modbus_registers_table_view->setModel(_modbus_registers_table_model);
+    _modbus_registers_table_view->setItemDelegate(_modbus_registers_delegate);
+    _modbus_registers_table_view->verticalHeader()->setDefaultAlignment(Qt::AlignVCenter | Qt::AlignRight);
+    _modbus_registers_table_view->resizeColumnsToContents();
+    _modbus_registers_table_view->horizontalHeader()->setFixedHeight(50);
+    _modbus_registers_table_view->setSelectionBehavior(QAbstractItemView::SelectRows);
+    _modbus_registers_table_view->setSelectionMode(QAbstractItemView::SingleSelection);
+    _modbus_registers_table_view->horizontalHeader()->setStretchLastSection(true);
 
     // По умолчанию скрываем расширенные колонки (доступны в контекстном меню заголовка)
-    _modbus_table_view->setColumnHidden(ModbusRegister::MC_Scale, true);
-    _modbus_table_view->setColumnHidden(ModbusRegister::MC_TransactionGroup, true);
-    _modbus_table_view->setColumnHidden(ModbusRegister::MC_Comment, true);
+    _modbus_registers_table_view->setColumnHidden(ModbusRegister::MC_Scale, true);
+    _modbus_registers_table_view->setColumnHidden(ModbusRegister::MC_TransactionGroup, true);
+    _modbus_registers_table_view->setColumnHidden(ModbusRegister::MC_Comment, true);
 
-    tsh.registerTableView(_modbus_table_view);
-    _modbus_table_view->set_editable(true);
+    tsh.registerTableView(_modbus_registers_table_view);
+    _modbus_registers_table_view->set_editable(true);
 }
 
 void ModbusRegistersWidget::connect_signal_slot()
 {
-    connect(_modbus_edit_bar->tb_add, &QToolButton::clicked, _modbus_table_view, &ModbusRegTableView::slotAddAfter);
-    connect(_modbus_edit_bar->tb_delete, &QToolButton::clicked, _modbus_table_view, &ModbusRegTableView::slotDelete);
-    connect(_modbus_table_model, &JsonTableModel::modified, this, [this](bool modified) {
-        _modbus_edit_bar->tb_save->setEnabled(modified);
+    connect(_modbus_registers_edit_bar->tb_add, &QToolButton::clicked, _modbus_registers_table_view, &ModbusRegistersTableView::slotAddAfter);
+    connect(_modbus_registers_edit_bar->tb_delete, &QToolButton::clicked, _modbus_registers_table_view, &ModbusRegistersTableView::slotDelete);
+    connect(_modbus_registers_table_model, &ModbusRegistersTableModel::modified, this, [this](bool modified) {
+        _modbus_registers_edit_bar->tb_save->setEnabled(modified);
     });
-    connect(_modbus_edit_bar->tb_save, &QToolButton::clicked, _modbus_table_model, &JsonTableModel::save);
-    connect(_modbus_edit_bar->tb_save, &QToolButton::clicked, this, [this]() {
-        _modbus_edit_bar->tb_save->setEnabled(false);
+    connect(_modbus_registers_edit_bar->tb_save, &QToolButton::clicked, _modbus_registers_table_model, &ModbusRegistersTableModel::save);
+    connect(_modbus_registers_edit_bar->tb_save, &QToolButton::clicked, this, [this]() {
+        _modbus_registers_edit_bar->tb_save->setEnabled(false);
     });
-    connect(_modbus_table_view, &BaseEditTableView::save, _modbus_edit_bar->tb_save, &QToolButton::click);
+    connect(_modbus_registers_table_view, &BaseEditTableView::save, _modbus_registers_edit_bar->tb_save, &QToolButton::click);
 
-    connect(_modbus_edit_bar->tb_import, &QToolButton::clicked, this, &ModbusRegistersWidget::importRegisters);
-    connect(_modbus_edit_bar->tb_export, &QToolButton::clicked, this, &ModbusRegistersWidget::exportRegisters);
+    connect(_modbus_registers_edit_bar->tb_import, &QToolButton::clicked, this, &ModbusRegistersWidget::importRegisters);
+    connect(_modbus_registers_edit_bar->tb_export, &QToolButton::clicked, this, &ModbusRegistersWidget::exportRegisters);
 
     connect(_json_editor, &JsonEditorWidget::applyRequested, this, [this](const QString&) {
-        _modbus_table_model->save();
-        _modbus_edit_bar->tb_save->setEnabled(false);
+        _modbus_registers_table_model->save();
+        _modbus_registers_edit_bar->tb_save->setEnabled(false);
     });
 
     auto update_json_editor_from_model = [this]() {
         QJsonObject rootObject;
-        rootObject.insert("mdum", this->_modbus_table_model->getJsonArray());
+        rootObject.insert("mdum", this->_modbus_registers_table_model->getJsonArray());
         QJsonDocument document(rootObject);
         this->_json_editor->setJson(document.toJson(QJsonDocument::Indented));
     };
-    connect(_modbus_table_model, &QAbstractItemModel::dataChanged, this, update_json_editor_from_model);
-    connect(_modbus_table_model, &QAbstractItemModel::rowsInserted, this, update_json_editor_from_model);
-    connect(_modbus_table_model, &QAbstractItemModel::rowsRemoved, this, update_json_editor_from_model);
-    connect(_modbus_table_model, &QAbstractItemModel::modelReset, this, update_json_editor_from_model);
+    connect(_modbus_registers_table_model, &QAbstractItemModel::dataChanged, this, update_json_editor_from_model);
+    connect(_modbus_registers_table_model, &QAbstractItemModel::rowsInserted, this, update_json_editor_from_model);
+    connect(_modbus_registers_table_model, &QAbstractItemModel::rowsRemoved, this, update_json_editor_from_model);
+    connect(_modbus_registers_table_model, &QAbstractItemModel::modelReset, this, update_json_editor_from_model);
 }
 
 void ModbusRegistersWidget::importRegisters()
@@ -174,8 +174,8 @@ void ModbusRegistersWidget::applyImportedContent(const QString& fileName, const 
             return;
         }
         const QJsonObject root = ModbusRegisterSerializer::toJsonObject(1, map);
-        _modbus_table_model->setJson(root["mdum"].toArray());
-        _modbus_table_model->set_modified(true);
+        _modbus_registers_table_model->setJson(root["mdum"].toArray());
+        _modbus_registers_table_model->set_modified(true);
         if (!warnings.isEmpty()) {
             AQP::warning(this, tr("Импорт CSV завершён с предупреждениями"), warnings.join(QLatin1Char('\n')));
         }
@@ -187,15 +187,15 @@ void ModbusRegistersWidget::applyImportedContent(const QString& fileName, const 
                          tr("Некорректный формат файла JSON: %1").arg(err.errorString()));
             return;
         }
-        _modbus_table_model->setJson(doc);
-        _modbus_table_model->set_modified(true);
+        _modbus_registers_table_model->setJson(doc);
+        _modbus_registers_table_model->set_modified(true);
     }
 }
 
 void ModbusRegistersWidget::exportRegisters()
 {
     QJsonObject root;
-    root.insert("mdum", _modbus_table_model->getJsonArray());
+    root.insert("mdum", _modbus_registers_table_model->getJsonArray());
 
 #ifdef Q_OS_WASM
     const ModbusRegisterMap map = ModbusRegisterSerializer::fromJsonObject(1, root);
