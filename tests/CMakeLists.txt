@@ -7,12 +7,22 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test Sql)
 set(_core_test_sources
     main.cpp
     TestAuth.cpp
+    TestCalibrationModels.cpp
+    TestCoreWidgets.cpp
     TestJournal.cpp
+    TestJsonValidator.cpp
+    TestModbusRegistersEditor.cpp
+    TestProxyModels.cpp
     TestSmtpClient.cpp
     TestTableViews.cpp
 
     TestAuth.h
+    TestCalibrationModels.h
+    TestCoreWidgets.h
     TestJournal.h
+    TestJsonValidator.h
+    TestModbusRegistersEditor.h
+    TestProxyModels.h
     TestSmtpClient.h
     TestTableViews.h
 

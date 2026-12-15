@@ -75,6 +75,11 @@ bool NumericIdProxyModel::filterAcceptsRow(int source_row,
     }
 }
 
+void NumericIdProxyModel::invalidateFilter()
+{
+    QSortFilterProxyModel::invalidateFilter();
+}
+
 QVariant NumericIdProxyModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
     if (orientation == Qt::Vertical && role == Qt::DisplayRole) {
@@ -82,9 +87,4 @@ QVariant NumericIdProxyModel::headerData(int section, Qt::Orientation orientatio
         return section + 1; // нумерация с 1
     }
     return QSortFilterProxyModel::headerData(section, orientation, role);
-}
-
-void NumericIdProxyModel::invalidateFilter()
-{
-    QSortFilterProxyModel::invalidateFilter();
 }

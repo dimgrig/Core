@@ -19,8 +19,12 @@
 #include "ModbusCsvImporter.h"
 
 #include "TestAuth.h"
+#include "TestCalibrationModels.h"
+#include "TestCoreWidgets.h"
 #include "TestJournal.h"
+#include "TestJsonValidator.h"
 #include "TestModbusIntegration.h"
+#include "TestProxyModels.h"
 #include "TestSmtpClient.h"
 #include "TestTableViews.h"
 
@@ -85,6 +89,18 @@ int main(int argc, char *argv[])
 
     TestTableViews ttv;
     status |= QTest::qExec(&ttv, argc, argv);
+
+    TestProxyModels tpm;
+    status |= QTest::qExec(&tpm, argc, argv);
+
+    TestCalibrationModels tcm;
+    status |= QTest::qExec(&tcm, argc, argv);
+
+    TestCoreWidgets tcw;
+    status |= QTest::qExec(&tcw, argc, argv);
+
+    TestJsonValidator tjv;
+    status |= QTest::qExec(&tjv, argc, argv);
 
     qCDebug(logDebug) << "=============================================";
     qCDebug(logDebug) << "=================Core tests done=============";

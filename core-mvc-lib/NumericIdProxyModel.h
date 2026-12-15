@@ -24,13 +24,13 @@ public:
 
     // Метод для принудительного обновления фильтра
     void invalidateFilter();
+
+    QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override;
 signals:
     void idChanged(long long id);
 
 protected:
     bool filterAcceptsRow(int source_row, const QModelIndex &source_parent) const override;
-
-    QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override;
 private:
     int m_column = 0;
     long long m_id = -1;
