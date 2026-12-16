@@ -154,7 +154,7 @@ ModbusSettings ModbusSettingsUI::write_config()
 {
     ModbusSettings modbus_settings = this->getSettingsFromUi();
 
-    auto config = CoreConfig::createConfigSettings();
+    auto config = CoreConfig::createStateSettings();
     config->beginGroup("modbus");
     config->setValue("MODBUS_ENABLE", modbus_settings.MODBUS_ENABLE);
     config->setValue("MODBUS_POLL_TIMER", modbus_settings.MODBUS_POLL_TIMER);

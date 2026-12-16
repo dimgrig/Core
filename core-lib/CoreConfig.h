@@ -182,6 +182,8 @@ namespace CoreConfig {
     CORE_LIB_EXPORT void initializeDefaultFiles(const QString &sourceDir);
 
     CORE_LIB_EXPORT std::unique_ptr<QSettings> createConfigSettings();
+    CORE_LIB_EXPORT QString stateFile();
+    CORE_LIB_EXPORT std::unique_ptr<QSettings> createStateSettings();
 }
 
 #endif // CORECONFIG_H

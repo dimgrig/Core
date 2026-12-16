@@ -41,6 +41,8 @@ RUN CORE_VERSION="$(tr -d '[:space:]' < VERSION)" && \
     fi && \
     if [ "${QT_VERSION_MAJOR}" = "6" ] && [ -f "/usr/lib/aarch64-linux-gnu/libcups.so" ]; then \
         CMAKE_QT_ARG="${CMAKE_QT_ARG} -DCUPS_INCLUDE_DIR=/usr/include -DCUPS_LIBRARIES=/usr/lib/aarch64-linux-gnu/libcups.so"; \
+    elif [ "${QT_VERSION_MAJOR}" = "6" ] && [ -f "/usr/lib/arm-linux-gnueabihf/libcups.so" ]; then \
+        CMAKE_QT_ARG="${CMAKE_QT_ARG} -DCUPS_INCLUDE_DIR=/usr/include -DCUPS_LIBRARIES=/usr/lib/arm-linux-gnueabihf/libcups.so"; \
     fi && \
     if [ -n "${CMAKE_TOOLCHAIN_FILE}" ]; then \
         CMAKE_TOOLCHAIN_ARG="-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"; \

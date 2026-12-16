@@ -117,7 +117,7 @@ SCPISettings SCPISettingsUI::write_config()
 {
     SCPISettings settings = this->getSettingsFromUi();
 
-    auto config = CoreConfig::createConfigSettings();
+    auto config = CoreConfig::createStateSettings();
     config->beginGroup("SCPI");
     config->setValue("SCPI_ENABLE", settings.SCPI_ENABLE);
     config->setValue("SCPI_TYPE", settings.SCPI_TYPE);

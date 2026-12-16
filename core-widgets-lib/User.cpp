@@ -452,7 +452,7 @@ void Users::load() {
             this->save();
             _initializing = false;
         } else {
-            auto settings = CoreConfig::createConfigSettings();
+            auto settings = CoreConfig::createStateSettings();
             if (settings->value("Auth/DefaultLogin").toString().isEmpty()) {
                 this->setDefaultUser("admin", "123");
             }
@@ -602,14 +602,14 @@ QStringList Users::getUsersExceptDeveloper() const {
 }
 
 void Users::setDefaultUser(const QString& login, const QString& password) {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->setValue("Auth/DefaultLogin", login);
     settings->setValue("Auth/DefaultPassword", password);
     settings->sync();
 }
 
 bool Users::getDefaultUser(QString& login, QString& password) const {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->sync();
     if (settings->contains("Auth/DefaultLogin") && settings->contains("Auth/DefaultPassword")) {
         login = settings->value("Auth/DefaultLogin").toString();
@@ -620,7 +620,7 @@ bool Users::getDefaultUser(QString& login, QString& password) const {
 }
 
 void Users::clearDefaultUser() {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->remove("Auth/DefaultLogin");
     settings->remove("Auth/DefaultPassword");
     settings->sync();

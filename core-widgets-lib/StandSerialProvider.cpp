@@ -41,7 +41,7 @@ void StandSerialProvider::initSerial()
     }
 
     // 2. Ищем в сохраненных настройках ОС (реестр в Windows / .conf в Linux)
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     QString savedSerial = settings->value(SETTINGS_KEY).toString().trimmed();
     if (!savedSerial.isEmpty()) {
         m_serial = savedSerial;
@@ -89,7 +89,7 @@ QString StandSerialProvider::requestSerialFromUser()
 
 void StandSerialProvider::resetSerial()
 {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->remove(SETTINGS_KEY);
     qunsetenv(ENV_VAR_NAME);
     m_serial = requestSerialFromUser();

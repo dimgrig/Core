@@ -3,7 +3,9 @@
 
 #include "Logger.h"
 
-void MacrosesTest();
+#include "core-lib-global.h"
+
+CORE_LIB_EXPORT void MacrosesTest();
 
 #define AS_KV(x) (string_clearify((#x))).c_str() << " = " << x << "\n"
 

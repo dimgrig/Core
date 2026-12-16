@@ -170,7 +170,7 @@ void CustomPlotBase::sync_selection() {
 }
 
 void CustomPlotBase::saveAllSettings() {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
 
     // 1. Диапазон оси X
@@ -217,7 +217,7 @@ void CustomPlotBase::saveAllSettings() {
 }
 
 void CustomPlotBase::loadAllSettings() {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
 
     // 1. Автомасштаб и легенда
@@ -411,7 +411,7 @@ void CustomPlotBase::updateThresholdLines() {
 }
 
 void CustomPlotBase::saveThresholdLines() {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
     settings->beginGroup("ThresholdLines");
     settings->beginWriteArray("lines");
@@ -426,7 +426,7 @@ void CustomPlotBase::saveThresholdLines() {
 
 void CustomPlotBase::loadThresholdLines(const QList<QCPAxis*>& availableAxes) {
     clearThresholdLines();
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
     settings->beginGroup("ThresholdLines");
     int size = settings->beginReadArray("lines");
@@ -529,7 +529,7 @@ void CustomPlotBase::updateCursorLabels() {
 }
 
 void CustomPlotBase::saveVerticalCursors() {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
     settings->beginGroup("VerticalCursors");
     settings->beginWriteArray("cursors");
@@ -544,7 +544,7 @@ void CustomPlotBase::saveVerticalCursors() {
 
 void CustomPlotBase::loadVerticalCursors() {
     clearVerticalCursors();
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
     settings->beginGroup("VerticalCursors");
     int size = settings->beginReadArray("cursors");
@@ -1115,7 +1115,7 @@ void CustomPlotBase::applySavedStyle(QCPGraph* graph, const QString& styleKey) {
 }
 
 void CustomPlotBase::saveStyle(const QString& styleKey, const GraphStyle& style) {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
     settings->beginGroup("GraphStyles");
     settings->setValue(styleKey + "_color", style.color);
@@ -1127,7 +1127,7 @@ void CustomPlotBase::saveStyle(const QString& styleKey, const GraphStyle& style)
 }
 
 GraphStyle CustomPlotBase::loadStyle(const QString& styleKey, int colorIndex) const {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
     settings->beginGroup("GraphStyles");
     GraphStyle style;

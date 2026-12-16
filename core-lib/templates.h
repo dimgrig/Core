@@ -8,12 +8,14 @@
 #include "templates_cout.h"
 #include "TestRunner.h"
 
-void TemplatesTest();
-void IteratorTest();
-void SliceTest();
-void ZipTest();
-void TypeTraitsTest();
-void ClosestTest();
+#include <core-lib/core-lib-global.h>
+
+CORE_LIB_EXPORT void TemplatesTest();
+CORE_LIB_EXPORT void IteratorTest();
+CORE_LIB_EXPORT void SliceTest();
+CORE_LIB_EXPORT void ZipTest();
+CORE_LIB_EXPORT void TypeTraitsTest();
+CORE_LIB_EXPORT void ClosestTest();
 
 #include "core-lib-global.h"
 

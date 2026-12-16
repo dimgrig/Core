@@ -206,4 +206,24 @@ namespace CoreConfig {
     #endif
     }
 
+    QString stateFile() {
+        return userDataDir() + "/state.ini";
+    }
+
+    std::unique_ptr<QSettings> createStateSettings()
+    {
+#ifdef Q_OS_WASM
+        const QString org = QCoreApplication::organizationName().isEmpty()
+                                ? QStringLiteral(__ORGANIZATION_NAME)
+                                : QCoreApplication::organizationName();
+        const QString app = (QCoreApplication::applicationName().isEmpty()
+                                 ? QStringLiteral("app")
+                                 : QCoreApplication::applicationName()) + QStringLiteral("_state");
+        return std::make_unique<QSettings>(QSettings::WebLocalStorageFormat, QSettings::UserScope, org, app);
+#else
+        return std::make_unique<QSettings>(stateFile(), QSettings::IniFormat);
+#endif
+    }
+
+
 }

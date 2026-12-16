@@ -196,7 +196,7 @@ void BaseTableView::save_settings()
     if (state.isEmpty())
         return;
 
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
 
     const QString key = QString("%1/header_state").arg(objectName());
     settings->setValue(key, state);
@@ -210,7 +210,7 @@ void BaseTableView::restore_settings()
     if (objectName().isEmpty() || !horizontalHeader())
         return;
 
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
 
     const QString key = QString("%1/header_state").arg(objectName());
     const QByteArray state = settings->value(key).toByteArray();

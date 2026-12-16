@@ -63,7 +63,7 @@ void TestAuth::testAuthUnknownUser() {
 void TestAuth::testSetAndGetDefaultUser()
 {
     // Очищаем настройки перед тестом
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->clear();
 
     // Удаляем старый файл пользователей, если существует
@@ -101,7 +101,7 @@ void TestAuth::testSetAndGetDefaultUser()
 
 void TestAuth::testTryAutoLoginSuccess()
 {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->clear();
 
     // Удаляем старый файл пользователей, если существует
@@ -136,7 +136,7 @@ void TestAuth::testTryAutoLoginSuccess()
 
 void TestAuth::testTryAutoLoginWrongPassword()
 {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->clear();
 
     QFile::remove(CoreConfig::userFile().toStdString().c_str());
@@ -164,7 +164,7 @@ void TestAuth::testTryAutoLoginWrongPassword()
 
 void TestAuth::testTryAutoLoginDefault()
 {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->clear();
 
     QFile::remove(CoreConfig::userFile().toStdString().c_str());
@@ -185,7 +185,7 @@ void TestAuth::testTryAutoLoginDefault()
 
 void TestAuth::testClearDefaultUser()
 {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
 
     MockUserRoleManager mock;
     QTemporaryFile tempFile;

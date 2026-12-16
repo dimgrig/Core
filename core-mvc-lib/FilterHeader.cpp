@@ -29,7 +29,7 @@ FilterHeader::~FilterHeader() {
 }
 
 void FilterHeader::saveFilters() const {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
     settings->remove(""); // очищаем предыдущие ключи в этой группе
     for (auto it = filters.cbegin(); it != filters.cend(); ++it) {
@@ -39,7 +39,7 @@ void FilterHeader::saveFilters() const {
 }
 
 void FilterHeader::restoreFilters() {
-    auto settings = CoreConfig::createConfigSettings();
+    auto settings = CoreConfig::createStateSettings();
     settings->beginGroup(this->objectName());
     QMap<int, QString> saved;
     const QStringList keys = settings->childKeys();

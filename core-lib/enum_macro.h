@@ -7,7 +7,9 @@
 
 #include "TestRunner.h"
 
-void EnumMacroTest();
+#include "core-lib-global.h"
+
+CORE_LIB_EXPORT void EnumMacroTest();
 
 #define ENUM_MACRO_GET_NAMES(name, ...) \
     { \
