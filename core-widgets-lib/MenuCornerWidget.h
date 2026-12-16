@@ -25,14 +25,12 @@ public:
     QSize sizeHint() const override;
 signals:
     void logout();
-public slots:
-
-private slots:
-
+protected:
+    void showEvent(QShowEvent* event) override;
 private:
+    void relayoutParentMenuBar();
+
     Ui::menu_corner_widget *ui;
-
-
 };
 
 #endif // MENUCORNERWIDGET_H

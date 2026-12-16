@@ -6,6 +6,9 @@
 ConnectionButton::ConnectionButton(QWidget *parent) : QPushButton(parent) {
     setIconSize(ICON_SIZE_24);
 
+    setIcon(ICON_DISCONNECTED);
+    setText(tr("Отключено"));
+
     setupStateMachine();
 
     // Обработка нажатия кнопки
@@ -89,3 +92,16 @@ void ConnectionButton::setupStateMachine() {
     //qCDebug(logDebug()) << this->iconSize();
 }
 
+QSize ConnectionButton::sizeHint() const {
+    QSize s = QPushButton::sizeHint();
+    const int maxTextW = qMax(fontMetrics().horizontalAdvance(tr("Подключение...")),
+                              qMax(fontMetrics().horizontalAdvance(tr("Отключено")),
+                                   fontMetrics().horizontalAdvance(tr("Подключено"))));
+    const int minW = iconSize().width() + maxTextW + 24;
+    s.setWidth(qMax(s.width(), minW));
+    return s;
+}
+
+QSize ConnectionButton::minimumSizeHint() const {
+    return sizeHint();
+}

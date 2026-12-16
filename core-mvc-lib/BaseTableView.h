@@ -28,7 +28,8 @@ enum TableType {
     TableType_Measurements,
     TableType_CalibrationRanges,
     TableType_Calibration,
-    TableType_ModbusReg,
+    TableType_ModbusRegisters,
+    TableType_SchedulerTasks,
 
     //upkd
     TableType_StaticPressureCalibration,

@@ -14,6 +14,9 @@ class CORE_WIDGETS_LIB_EXPORT ConnectionButton : public QPushButton {
 public:
     explicit ConnectionButton(QWidget *parent = nullptr);
     ~ConnectionButton();
+
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
 signals:
     // Сигналы для внешнего класса управления сокетами
     void connectRequested();

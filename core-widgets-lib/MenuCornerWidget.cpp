@@ -1,6 +1,7 @@
 #include "MenuCornerWidget.h"
 #include "ui_menu_corner_widget.h"
 
+#include <QMenuBar>
 #include "IconManager.h"
 
 MenuCornerWidget::MenuCornerWidget(QWidget *parent) :
@@ -18,6 +19,9 @@ MenuCornerWidget::MenuCornerWidget(QWidget *parent) :
     this->ui->tb_logout->setIconSize(ICON_SIZE_24);
     this->ui->tb_logout->setIcon(ICON_LOGOUT);
 
+    this->ui->pb_connection->setMinimumWidth(ICON_SIZE_24.width() + 12);
+    this->ui->tb_logout->setMinimumWidth(ICON_SIZE_24.width() + 12);
+
     connect(this->ui->tb_logout, &QToolButton::clicked, this, &MenuCornerWidget::logout);
 }
 
@@ -27,10 +31,12 @@ MenuCornerWidget::~MenuCornerWidget() {
 
 void MenuCornerWidget::set_auth_user(QString auth_user_str) {
     this->ui->le_auth_user->setText(auth_user_str);
+    relayoutParentMenuBar();
 }
 
 void MenuCornerWidget::set_pb_connection_visible(bool visible) {
     this->ui->pb_connection->setVisible(visible);
+    relayoutParentMenuBar();
 }
 
 ConnectionButton *MenuCornerWidget::get_pb_connection() {
@@ -38,9 +44,30 @@ ConnectionButton *MenuCornerWidget::get_pb_connection() {
 }
 
 QSize MenuCornerWidget::sizeHint() const {
-    QSize s = QWidget::sizeHint();
-    // Гарантируем, что QMenuBar выделит минимум 100 px (или больше, если текст длиннее)
-    s.setWidth(qMax(s.width(), 100));
-    return s;
+    if (layout()) {
+        layout()->activate();
+        return layout()->sizeHint();
+    }
+    return QWidget::sizeHint();
 }
 
+void MenuCornerWidget::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    relayoutParentMenuBar();
+}
+
+void MenuCornerWidget::relayoutParentMenuBar() {
+    if (layout()) {
+        layout()->invalidate();
+        layout()->activate();
+    }
+    updateGeometry();
+    adjustSize();
+
+    if (auto* menuBar = qobject_cast<QMenuBar*>(parentWidget())) {
+        // Принудительно заставляем QMenuBar пересчитать прямоугольник cornerWidget
+        menuBar->setCornerWidget(this, Qt::TopRightCorner);
+        menuBar->updateGeometry();
+    }
+}

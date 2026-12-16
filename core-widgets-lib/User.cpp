@@ -6,13 +6,13 @@
 #include <QPointer>
 #include <QTemporaryFile>
 
+#include <core-lib/IUsersProvider.h>
+#include <core-lib/MockUserRoleManager.h>
+
+#include <core-journal-lib/Categories.h>
+#include <core-journal-lib/JournalAccess.h>
+
 #include "aqp.h"
-#include "MockUserRoleManager.h"
-
-#include "Categories.h"
-#include "JournalAccess.h"
-#include "IUsersProvider.h"
-
 #include "functions_widgets.h"
 
 User_singleton& User_singleton::instance() {
@@ -439,28 +439,32 @@ void Users::load() {
         }
     }
 
-    //для unit тестов!
-    if (_users.empty()) {
-        auto settings = CoreConfig::createConfigSettings();
-        if (!settings->contains("Auth/DefaultLogin")) {
-            this->setDefaultUser("admin", "123");
-        }
-    }
+    const bool isMainUserFile = (_filename == CoreConfig::userFile().toStdString());
 
-    if (_filename == CoreConfig::userFile().toStdString()) {
-        if (_users.empty()) {
-            _initializing = true;   // ВРЕМЕННО ВКЛЮЧАЕМ ФЛАГ
-            std::string password = "123";
-            this->addUser("acs", "Разработчик", "5041511"); //developer
-            this->addUser("admin", "Администратор", password.c_str()); //superuser
+    if (_users.empty()) {
+        if (isMainUserFile) {
+            _initializing = true;
+            const std::string password = "123";
+            this->addUser("acs", "Разработчик", "5041511");
+            this->addUser("admin", "Администратор", password.c_str());
             this->addUser("Пользователь", "Пользователь", "Пользователь");
             this->setDefaultUser("admin", password.c_str());
             this->save();
-            _initializing = false;   // ВЫКЛЮЧАЕМ ПОСЛЕ ИНИЦИАЛИЗАЦИИ
+            _initializing = false;
+        } else {
+            auto settings = CoreConfig::createConfigSettings();
+            if (settings->value("Auth/DefaultLogin").toString().isEmpty()) {
+                this->setDefaultUser("admin", "123");
+            }
         }
-        User_s *default_user = this->find("Пользователь", "Пользователь");
-        if (default_user == nullptr) {
+    }
+
+    if (isMainUserFile) {
+        if (this->find("Пользователь", "Пользователь") == nullptr) {
+            _initializing = true;
             this->addUser("Пользователь", "Пользователь", "Пользователь");
+            this->save();
+            _initializing = false;
         }
     }
 

@@ -17,6 +17,8 @@ namespace Category {
     inline const QString Calibration   = QStringLiteral("Калибровка");
     inline const QString Database      = QStringLiteral("База данных");
     inline const QString IO            = QStringLiteral("IO");
+    inline const QString Scheduler     = QStringLiteral("Диспетчер");
+
     // inline const QString Utils         = QStringLiteral("Utils");
     // inline const QString Network       = QStringLiteral("Network");
 }

@@ -10,10 +10,9 @@
 #include <QByteArray>
 #include <QCryptographicHash>
 
-#include "aqp.h"
 #include <core-lib/CoreConfig.h>
 #include <core-lib/enum_macro.h>
-#include "IUserRoleManager.h"
+#include <core-lib/IUserRoleManager.h>
 #include <core-lib/Logger.h>
 
 #include "core-widgets-lib-global.h"

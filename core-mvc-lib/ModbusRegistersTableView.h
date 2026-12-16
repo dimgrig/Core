@@ -11,7 +11,7 @@ public:
     explicit ModbusRegistersTableView(QWidget *parent = nullptr);
     ~ModbusRegistersTableView() override = default;
 
-    TableType get_table_type() override { return TableType_ModbusReg; }
+    TableType get_table_type() override { return TableType_ModbusRegisters; }
     void set_table_title() override { this->_table_title = QStringLiteral("Регистры"); }
     void set_table_subtitle() override { this->_table_subtitle = QString(); }
 
